@@ -17,7 +17,7 @@ button:focus-visible{outline:3px solid var(--c);outline-offset:2px}
 #say{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);width:max-content;max-width:calc(100% - 40px);margin:0;padding:16px 22px;border-radius:24px;background:#1f2a2ce6;color:#fffaf0;font-size:28px;line-height:1.2;text-align:center;pointer-events:none}
 #say:empty{display:none}
 #intro{position:fixed;left:0;right:0;bottom:0;padding:22px 20px calc(22px + env(safe-area-inset-bottom,0px));background:#fffaf0;border-radius:28px 28px 0 0}
-#intro h1{margin:0 0 6px;font-size:32px;line-height:1.05;font-weight:500}#intro p{margin:0 0 16px;max-width:34em}
+#intro a{color:#b03a17}#intro h1{margin:0 0 6px;font-size:32px;line-height:1.05;font-weight:500}#intro p{margin:0 0 16px;max-width:34em}
 #cam{display:block;width:100%;min-height:56px;border-radius:28px;background:var(--c);color:#fff;font-size:20px}
 #top{position:fixed;top:0;left:0;right:0;padding:calc(10px + env(safe-area-inset-top,0px)) 12px 0;display:flex;gap:8px;justify-content:space-between;pointer-events:none}#top>*{pointer-events:auto}
 #bar{position:fixed;left:0;right:0;bottom:0;padding:0 14px calc(16px + env(safe-area-inset-bottom,0px));pointer-events:none}#bar>*{pointer-events:auto}
@@ -35,7 +35,7 @@ body.live #intro,body:not(.live) #top,body:not(.live) #bar{display:none}
 <div id="looks"><button class="m" aria-pressed="true">Glass</button><button class="m" aria-pressed="false">Outline</button><button class="m" aria-pressed="false">Gone</button></div>
 <div id="row"><div><button id="soon" hidden>In 5 sec</button></div><button id="go">Vanish</button><div><button id="keep" hidden>Save</button><button id="rec" aria-pressed="false" hidden>Record</button></div></div>
 </div>
-<div id="intro"><h1>Turn invisible</h1><p>Stand your phone against something. It looks at the empty room first, then you walk in and snap your fingers.</p><button id="cam" aria-pressed="false">Open my camera</button></div>
+<div id="intro"><h1>Turn invisible</h1><p>Stand your phone against something. It looks at the empty room first, then you walk in and snap your fingers. <a href="dust/">Or turn to dust</a></p><button id="cam" aria-pressed="false">Open my camera</button></div>
 <video id="v" playsinline webkit-playsinline muted autoplay></video>
 <script id="fs" type="x">precision highp float;
 uniform vec2 res,fit,px;uniform float T,L,style,old,mixw,move,cam,ready;uniform sampler2D frame,plate,mask,soft;
