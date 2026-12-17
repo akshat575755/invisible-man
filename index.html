@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>Invisible man</title>
 <meta name="claude:search" content="An interactive invisibility effect. Tap a cartoon person in a sunny room to make them vanish into glass, a glowing outline or nothing at all, and drag up or down to erase only part of the body, such as everything but the head. Also known as a cloaking or invisibility cloak effect.">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500&display=swap">
 <style>
@@ -10,32 +10,33 @@
 html,body{height:100%}
 body{margin:0;overflow:hidden;background:#e9d9ba;color:var(--ink);font:16px/1.4 Outfit,system-ui,sans-serif;user-select:none;-webkit-user-select:none}
 canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;-webkit-touch-callout:none;cursor:pointer}
-#say{position:fixed;top:14px;left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 32px);margin:0;padding:7px 16px;border-radius:18px;background:#fffaf0e8;text-align:center;pointer-events:none}
-#say:empty{display:none}
-#bar{position:fixed;left:0;right:0;bottom:0;padding:12px 12px 18px;display:flex;flex-wrap:wrap;gap:8px;justify-content:center;transition:opacity .4s;pointer-events:none}
-#bar>*{pointer-events:auto}
-#bar.away{opacity:0}#bar.away:focus-within{opacity:1}
-button{min-height:44px;padding:0 17px;border-radius:22px;border:1px solid #1f2a2c30;background:#fffaf0ee;color:var(--ink);font:500 16px Outfit,system-ui,sans-serif;cursor:pointer}
+#v{position:fixed;left:0;top:0;width:2px;height:2px;opacity:.01;pointer-events:none}
+button{min-height:44px;padding:0 15px;border-radius:22px;border:0;background:#fffaf0f0;color:var(--ink);font:500 16px Outfit,system-ui,sans-serif;cursor:pointer;touch-action:manipulation}
 button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
-#go{min-width:118px}#go,#keep,#cam[aria-pressed=false]{background:var(--c);color:#fff;border-color:transparent}
-button{padding:0 14px}#bar{padding:10px 8px calc(14px + env(safe-area-inset-bottom,0px))}
 button:focus-visible{outline:3px solid var(--c);outline-offset:2px}
+#say{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);width:max-content;max-width:calc(100% - 40px);margin:0;padding:16px 22px;border-radius:24px;background:#1f2a2ce6;color:#fffaf0;font-size:28px;line-height:1.2;text-align:center;pointer-events:none}
+#say:empty{display:none}
+#intro{position:fixed;left:0;right:0;bottom:0;padding:22px 20px calc(22px + env(safe-area-inset-bottom,0px));background:#fffaf0;border-radius:28px 28px 0 0}
+#intro h1{margin:0 0 6px;font-size:32px;line-height:1.05;font-weight:500}#intro p{margin:0 0 16px;max-width:34em}
+#cam{display:block;width:100%;min-height:56px;border-radius:28px;background:var(--c);color:#fff;font-size:20px}
+#top{position:fixed;top:0;left:0;right:0;padding:calc(10px + env(safe-area-inset-top,0px)) 12px 0;display:flex;gap:8px;justify-content:space-between;pointer-events:none}#top>*{pointer-events:auto}
+#bar{position:fixed;left:0;right:0;bottom:0;padding:0 14px calc(16px + env(safe-area-inset-bottom,0px));pointer-events:none}#bar>*{pointer-events:auto}
+#looks{width:max-content;margin:0 auto 12px;padding:3px;border-radius:25px;background:#fffaf0f0}#looks button{background:none}#looks button[aria-pressed=true]{background:var(--ink)}
+#row{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px}#row>div:last-child{display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+#go{width:92px;height:92px;padding:0;border-radius:50%;background:var(--c);color:#fff;border:5px solid #fffaf0;font-size:18px;line-height:1.1}
+#rec[aria-pressed=true]{background:#c4152b;color:#fff}#keep{background:#1f7a52;color:#fff}
+body.live #intro,body:not(.live) #top,body:not(.live) #bar{display:none}
 [hidden]{display:none!important}
 </style></head><body>
 <canvas id="c" aria-label="A person in a sunny room who can turn invisible"></canvas>
-<p id="say" role="status">Open your camera to turn yourself invisible.</p>
+<p id="say" role="status"></p>
+<div id="top"><button id="shut">Close</button><button id="turn" hidden>Flip</button><button id="snd" aria-pressed="false">Sound</button><button id="redo" hidden>Scan again</button></div>
 <div id="bar">
-<button id="cam" aria-pressed="false">Open my camera</button>
-<button id="go">Vanish</button>
-<button class="m" aria-pressed="true">Glass</button><button class="m" aria-pressed="false">Outline</button><button class="m" aria-pressed="false">Gone</button>
-<button id="soon" hidden>In 5 seconds</button>
-<button id="rec" aria-pressed="false" hidden>Record</button>
-<button id="keep" hidden>Save video</button>
-<button id="turn" hidden>Flip camera</button>
-<button id="redo" hidden>Scan room again</button>
-<button id="snd" aria-pressed="false">Sound</button>
+<div id="looks"><button class="m" aria-pressed="true">Glass</button><button class="m" aria-pressed="false">Outline</button><button class="m" aria-pressed="false">Gone</button></div>
+<div id="row"><div><button id="soon" hidden>In 5 sec</button></div><button id="go">Vanish</button><div><button id="keep" hidden>Save</button><button id="rec" aria-pressed="false" hidden>Record</button></div></div>
 </div>
-<video id="v" playsinline muted hidden></video>
+<div id="intro"><h1>Turn invisible</h1><p>Stand your phone against something. It looks at the empty room first, then you walk in and snap your fingers.</p><button id="cam" aria-pressed="false">Open my camera</button></div>
+<video id="v" playsinline webkit-playsinline muted autoplay></video>
 <script id="fs" type="x">precision highp float;
 uniform vec2 res,fit,px;uniform float T,L,style,old,mixw,move,cam,ready;uniform sampler2D frame,plate,mask,soft;
 float h2(vec2 p){p=fract(p*vec2(123.34,345.45));p+=dot(p,p+34.345);return fract(p.x*p.y);}
@@ -68,7 +69,7 @@ void main(){vec2 s=vec2(gl_FragCoord.x,res.y-gl_FragCoord.y)/res,u=(s-.5)*fit+.5
 <script>{
 const $=i=>document.getElementById(i),cv=$('c'),v=$('v'),say=t=>$('say').textContent=t,press=(id,on)=>$(id).setAttribute('aria-pressed',on),R=Math.random,TAU=6.2832,cl=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches,gl=cv.getContext('webgl',{alpha:false,antialias:false}),mkc=()=>document.createElement('canvas');
-let W,H,D,T=0,q=1,camOn=false;const room=mkc(),man=mkc(),shot=mkc(),mk=mkc(),tiny=mkc(),tx=tiny.getContext('2d',{willReadFrequently:true});tiny.width=64;tiny.height=40;
+if(!gl)say('This browser cannot draw the effect. Open the link in Safari.');let W,H,D,T=0,q=1,camOn=false;const room=mkc(),man=mkc(),shot=mkc(),mk=mkc(),tiny=mkc(),tx=tiny.getContext('2d',{willReadFrequently:true});tiny.width=64;tiny.height=40;
 
 // ---- a sunny room, full of patterns so you can see the light bend
 function paint(){const w=room.width,h=room.height,x=room.getContext('2d'),u=Math.min(w,h*.62)/100,fy=h*.74,cx=w/2;let d=x.createLinearGradient(0,0,w,fy);d.addColorStop(0,'#f2d9a6');d.addColorStop(1,'#e3bd86');x.fillStyle=d;x.fillRect(0,0,w,fy);
@@ -156,32 +157,31 @@ let last=0,slow=0;function frame(n){const dt=cl((n-last)/1000,.001,.05);last=n;i
 let front=true,lock=null,clip=null,timer=0,stream=null,seg=null,mr=null,fresh=null,wait=0,empty=0,force=0,snaps=false;const alone=self===top;
 if(alone&&window.MediaRecorder&&cv.captureStream)$('rec').hidden=false;
 const LIB='https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation@0.1.1675465747/';
-function camStop(t){camOn=false;ready=false;stream?.getTracks().forEach(t=>t.stop());stream=null;ear=null;ew?.disconnect();lock?.release?.().catch(()=>{});lock=null;press('cam',false);$('cam').textContent='Open my camera';for(const i of['redo','turn','soon'])$(i).hidden=true;clearTimeout(timer);timer=0;L=to=1.25;label();size();say(t)}
-const start=async()=>{used=true;if(!on)setSound(true);demo=-1;if(!navigator.mediaDevices?.getUserMedia)return say(isSecureContext?'This browser cannot use the camera. Open the link in Safari or Chrome.':'The camera needs a secure link that starts with https.');const vid={width:{ideal:1280},height:{ideal:720},facingMode:front?'user':'environment'};
- try{say('Allow the camera, and the microphone so it can hear you snap');try{stream=await navigator.mediaDevices.getUserMedia({video:vid,audio:{echoCancellation:true,noiseSuppression:false,autoGainControl:false}})}catch{stream=await navigator.mediaDevices.getUserMedia({video:vid})}v.srcObject=stream;await v.play();awake();press('cam',true);$('cam').textContent='Close camera';snaps=hearing(stream)}catch{return camStop('No camera access. Allow it in the browser and try again.')}
- try{say('Loading body tracking. The first time takes a moment.');
+function camStop(t){camOn=false;ready=false;stream?.getTracks().forEach(t=>t.stop());stream=null;ear=null;ew?.disconnect();lock?.release?.().catch(()=>{});lock=null;document.body.classList.remove('live');if(mr)mr.stop();$('keep').hidden=true;for(const i of['redo','turn','soon'])$(i).hidden=true;clearTimeout(timer);timer=0;L=to=1.25;label();size();say(t)}
+let alive=0;const start=async()=>{used=true;alive=0;if(!on)setSound(true);demo=-1;if(!navigator.mediaDevices?.getUserMedia)return say(isSecureContext?'This browser cannot use the camera. Open the link in Safari or Chrome.':'The camera needs a secure link that starts with https.');const vid={width:{ideal:1280},height:{ideal:720},facingMode:front?'user':'environment'};
+ try{say('Allow the camera and microphone');try{stream=await navigator.mediaDevices.getUserMedia({video:vid,audio:{echoCancellation:true,noiseSuppression:false,autoGainControl:false}})}catch{stream=await navigator.mediaDevices.getUserMedia({video:vid})}v.srcObject=stream;await v.play();awake();document.body.classList.add('live');snaps=hearing(stream)}catch{return camStop('No camera access. Allow it in the browser and try again.')}
+ try{say('Getting ready');
   if(!seg){await new Promise((y,n)=>{const s=document.createElement('script');s.src=LIB+'selfie_segmentation.js';s.crossOrigin='anonymous';s.onload=y;s.onerror=n;document.head.append(s)});const g=new SelfieSegmentation({locateFile:f=>LIB+f});g.onResults(seen);await g.initialize();seg=g}
-  if(stream){seg.setOptions({modelSelection:v.videoHeight>v.videoWidth?0:1});track(stream)}}catch(e){console.warn(e);camStop('Body tracking did not load. Check your internet connection and try again.')}};
-$('cam').onclick=()=>stream?camStop('Camera off.'):start();
-$('turn').onclick=()=>{front=!front;camStop('Switching camera');start()};
-$('soon').onclick=()=>{if(timer||!ready)return;let n=5;const tick=()=>{if(!n){timer=0;say('');if(ready)flip();return}say((hidden()?'Coming back in ':'Vanishing in ')+n--);timer=setTimeout(tick,1000)};tick()};
+  if(stream){seg.setOptions({modelSelection:v.videoHeight>v.videoWidth?0:1});track(stream);const me=stream;setTimeout(()=>{if(stream===me&&!alive)camStop('Body tracking did not start on this phone. Please send a screenshot of this.')},25000)}}catch(e){console.warn(e);camStop('Body tracking did not load: '+String(e&&e.message||e.type||e).slice(0,90))}};
+$('cam').onclick=()=>{if(!stream)start()};$('shut').onclick=()=>camStop('');
+$('turn').onclick=()=>{front=!front;camStop('');start()};
+$('soon').onclick=()=>{if(timer||!ready)return;let n=5;const tick=()=>{if(!n){timer=0;say('');if(ready)flip();return}say((hidden()?'Back in ':'Vanish in ')+n--);timer=setTimeout(tick,1000)};tick()};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&stream){v.play().catch(()=>{});awake()}});
 async function awake(){try{lock=await navigator.wakeLock?.request('screen')}catch{}}
-async function track(mine){let bad=0;while(stream===mine){try{await seg.send({image:v});bad=0}catch(e){if(++bad>20){console.warn(e);camStop('Body tracking stopped. Reload the page and try again.');return}}await new Promise(r=>requestAnimationFrame(r))}}
-function rescan(){ready=false;wait=empty=force=0;L=to=1.25;label();$('redo').textContent='Scan in 5 seconds'}
+async function track(mine){let bad=0;while(stream===mine){try{await seg.send({image:v});bad=0}catch(e){if(++bad>20){console.warn(e);camStop('Body tracking stopped: '+String(e&&e.message||e).slice(0,90));return}}await new Promise(r=>requestAnimationFrame(r))}}
+function rescan(){ready=false;wait=empty=force=0;L=to=1.25;label();$('redo').textContent='Scan in 5 sec'}
 $('redo').onclick=()=>{if(ready)rescan();else force=5};
-function seen(r){if(!stream)return;if(!v.videoWidth)return;if(!camOn||pl[0].w!==v.videoWidth||pl[0].h!==v.videoHeight){const w=v.videoWidth,h=v.videoHeight;for(const f of pl){gl.deleteTexture(f.t);gl.deleteFramebuffer(f.f)}pl=[fbo(w,h),fbo(w,h)];camOn=true;for(const i of['redo','turn','soon'])$(i).hidden=false;rescan()}
+function seen(r){alive++;if(!stream)return;if(!v.videoWidth)return;if(!camOn||pl[0].w!==v.videoWidth||pl[0].h!==v.videoHeight){const w=v.videoWidth,h=v.videoHeight;for(const f of pl){gl.deleteTexture(f.t);gl.deleteFramebuffer(f.f)}pl=[fbo(w,h),fbo(w,h)];camOn=true;for(const i of['redo','turn','soon'])$(i).hidden=false;rescan()}
  // picture and outline come from the same moment, so nothing lags behind
  put(tf,r.image);const c=mk.getContext('2d');c.globalCompositeOperation='copy';c.drawImage(r.segmentationMask,0,0,256,160);put(tm,mk);measure(mk);soften();if(ready)study(.12);fresh=true}
-let scanAt=0;function scan(){if(ready)return;const now=performance.now(),dt=Math.min(.6,(now-scanAt)/1000);scanAt=now;wait+=dt;empty=cover<.012?empty+dt:0;if(force>0){force-=dt;say('Stay out of the picture. Scanning in '+Math.max(1,Math.ceil(force)));if(force<=0)force=-1}
- else if(force===0)say(wait<3.5?'Stand the phone up so it cannot move, then step out of the picture':empty>0?'Hold on, scanning the empty room':'Step fully out of the picture');
- if(fresh&&(force===-1||wait>3.5&&empty>1.2&&force===0)){study(1);study(1);ready=true;force=0;$('redo').textContent='Scan room again';say(snaps?'Room saved. Come back and snap your fingers.':'Room saved. Come back and tap, or use the 5 second timer.');quiet=T+1;setTimeout(()=>ready&&!timer&&say(''),6500)}}
+let scanAt=0;function scan(){if(ready)return;const now=performance.now(),dt=Math.min(.6,(now-scanAt)/1000);scanAt=now;wait+=dt;empty=cover<.012?empty+dt:0;if(force>0){force-=dt;say('Stay out of view. Scanning in '+Math.max(1,Math.ceil(force)));if(force<=0)force=-1}
+ else if(force===0)say(wait<3.5?'Stand the phone up, then step out of view':empty>0?'Scanning the empty room':'Step fully out of view');
+ if(fresh&&(force===-1||wait>3.5&&empty>1.2&&force===0)){study(1);study(1);ready=true;force=0;chime(true);$('redo').textContent='Scan again';say(snaps?'Room saved. Walk in and snap your fingers':'Room saved. Tap In 5 sec, then walk in');quiet=T+1;setTimeout(()=>ready&&!timer&&say(''),6500)}}
 $('rec').onclick=()=>{if(mr){mr.stop();return}audio();const s=cv.captureStream(60);tap.stream.getAudioTracks().forEach(t=>s.addTrack(t));
  const type=['video/mp4;codecs=avc1.640033,mp4a.40.2','video/mp4','video/webm'].find(t=>MediaRecorder.isTypeSupported(t)),parts=[];mr=new MediaRecorder(s,{mimeType:type,videoBitsPerSecond:16e6});
- mr.ondataavailable=e=>parts.push(e.data);mr.onstop=()=>{clip=new File([new Blob(parts,{type:type.split(';')[0]})],'invisible.'+(type.includes('mp4')?'mp4':'webm'),{type:type.split(';')[0]});mr=null;press('rec',false);$('rec').textContent='Record';$('keep').hidden=false;wake();say('Done. Tap Save video.')};
- mr.start(1000);$('keep').hidden=true;press('rec',true);$('rec').textContent='Stop recording';say('')};
+ mr.ondataavailable=e=>parts.push(e.data);mr.onstop=()=>{clip=new File([new Blob(parts,{type:type.split(';')[0]})],'invisible.'+(type.includes('mp4')?'mp4':'webm'),{type:type.split(';')[0]});mr=null;press('rec',false);$('rec').textContent='Record';$('keep').hidden=!stream;say('Tap Save to keep it');setTimeout(()=>say(''),2500)};
+ mr.start(1000);$('keep').hidden=true;press('rec',true);$('rec').textContent='Stop';say('')};
 $('keep').onclick=async()=>{if(!clip)return;if(navigator.canShare?.({files:[clip]})){try{await navigator.share({files:[clip]});say('');return}catch(e){if(e.name==='AbortError')return}}const a=document.createElement('a');a.href=URL.createObjectURL(clip);a.download=clip.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000);say('Saved to your downloads.');setTimeout(()=>say(''),2500)};
-let idle;const wake=()=>{$('bar').classList.remove('away');clearTimeout(idle);idle=setTimeout(()=>camOn&&ready&&$('bar').classList.add('away'),5000)};for(const e of['pointermove','pointerdown','keydown'])addEventListener(e,wake);wake();
 addEventListener('resize',size);size();
 /*HOOK*/requestAnimationFrame(frame)
 }</script></body></html>
