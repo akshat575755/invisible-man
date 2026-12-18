@@ -417,6 +417,7 @@ function init(){
   const orbitR = new Float32Array(N), phase = new Float32Array(N), spd = new Float32Array(N), tilt = new Float32Array(N);
   const K = new Float32Array(N), roll = new Float32Array(N), rollSpd = new Float32Array(N), sOff = new Float32Array(N);
   const lastS = new Float32Array(N), free = new Float32Array(N), sph = new Float32Array(N * 3);
+  const rec = new Float32Array(N).fill(1), dly = new Float32Array(N), lv = new Float32Array(N * 3); // recall ramp, launch delay, pending launch velocity
   const golden = Math.PI * (3 - Math.sqrt(5));
   for (let i = 0; i < N; i++) {
     pos[i*3] = (Math.random() - 0.5) * viewW; pos[i*3+1] = (Math.random() - 0.5) * viewH; pos[i*3+2] = (Math.random() - 0.5) * 2;
@@ -464,7 +465,7 @@ function init(){
     if (video.readyState < 2 || video.currentTime === lastVT) return;
     lastVT = video.currentTime;
     const res = landmarker.detectForVideo(video, now);
-    const dtDet = Math.min((now - lastDet) / 1000, 0.2); lastDet = now;
+    const dtDet = Math.min(t - lastDet, 0.2); lastDet = t;
     const found = (res.landmarks || []).map(lm => {
       const c = new THREE.Vector3();
       for (const k of [0, 5, 9, 13, 17]) c.add(toWorld(lm[k].x, lm[k].y, tmpA));
@@ -506,7 +507,7 @@ function init(){
           else if (g === 'fist' && sfx) sfx.shing(0.05);
         }
       }
-      if (h.vel.length() > R * 2.4 && t - h.lastFlick > 0.9 && h.gesture !== 'fist') launch(hi);
+      if (h.vel.length() > R * 1.8 && t - h.lastFlick > 0.9 && h.gesture !== 'fist') launch(hi);
     });
   }
 
@@ -517,10 +518,15 @@ function init(){
   }
   function launch(hi){
     const h = hands[hi]; h.lastFlick = t;
-    const vx = h.vel.x * 1.5, vy = h.vel.y * 1.5, sp = R * 0.5;
-    for (let i = 0; i < N; i++) if (handFor(i) === hi) {
-      vel[i*3] += vx + (Math.random() - 0.5) * sp; vel[i*3+1] += vy + (Math.random() - 0.5) * sp; vel[i*3+2] += (Math.random() - 0.5) * sp;
-      free[i] = 0.7 + Math.random() * 0.7;
+    const hv = Math.hypot(h.vel.x, h.vel.y) || 1, ux = h.vel.x / hv, uy = h.vel.y / hv;
+    for (let i = 0; i < N; i++) if (handFor(i) === hi && free[i] <= 0 && dly[i] <= 0) {
+      const sp = R * (0.75 + Math.random() * 0.45), sd = R * 0.22;
+      lv[i*3] = ux * sp + (Math.random() - 0.5) * sd;
+      lv[i*3+1] = uy * sp + (Math.random() - 0.5) * sd;
+      lv[i*3+2] = (Math.random() - 0.5) * sd;
+      // swords on the leading side of the swarm go first, the rest follow in a wave
+      const lead = ((pos[i*3] - h.pos.x) * ux + (pos[i*3+1] - h.pos.y) * uy) / (R * 0.4);
+      dly[i] = Math.max(0.001, 0.18 - lead * 0.12 + Math.random() * 0.22);
     }
     if (sfx) sfx.whoosh();
     flash('💨 LAUNCH');
@@ -529,9 +535,9 @@ function init(){
     const h = hands[hi];
     for (let i = 0; i < N; i++) if (handFor(i) === hi) {
       const dx = pos[i*3] - h.pos.x, dy = pos[i*3+1] - h.pos.y, dz = pos[i*3+2];
-      const l = Math.hypot(dx, dy, dz) || 1, s = R * (1.6 + Math.random() * 1.4);
+      const l = Math.hypot(dx, dy, dz) || 1, s = R * (0.7 + Math.random() * 0.6);
       vel[i*3] = dx / l * s; vel[i*3+1] = dy / l * s; vel[i*3+2] = dz / l * s;
-      free[i] = 0.35 + Math.random() * 0.4;
+      free[i] = 0.9 + Math.random() * 0.6; rec[i] = 0; dly[i] = 0;
     }
     if (sfx) sfx.boom();
     flash('💥 BURST');
@@ -552,9 +558,13 @@ function init(){
       const i3 = i * 3;
       let px = pos[i3], py = pos[i3+1], pz = pos[i3+2];
       let vx = vel[i3], vy = vel[i3+1], vz = vel[i3+2];
+      if (dly[i] > 0 && (dly[i] -= dt) <= 0) { // release this sword now
+        vx = lv[i3]; vy = lv[i3+1]; vz = lv[i3+2];
+        free[i] = 1.5 + Math.random() * 0.9; rec[i] = 0;
+      }
       if (free[i] > 0) {
         free[i] -= dt;
-        const damp = 1 - 0.5 * dt; vx *= damp; vy *= damp; vz *= damp;
+        const damp = 1 - 0.22 * dt; vx *= damp; vy *= damp; vz *= damp;
       } else {
         const hi = handFor(i);
         let tx, ty, tz, k = K[i];
@@ -598,10 +608,16 @@ function init(){
           k *= 1.2;
         }
         if (g !== 'point') lastS[i] = 0;
-        const c = 2 * Math.sqrt(k) * 0.55;
+        let r1 = rec[i];
+        if (r1 < 1) { r1 = rec[i] = Math.min(1, r1 + dt / 1.8); k *= 0.03 + 0.97 * r1 * r1; }
+        const c = 2 * Math.sqrt(k) * 0.55 + (1 - r1) * 1.2;
         vx += ((tx - px) * k - vx * c) * dt;
         vy += ((ty - py) * k - vy * c) * dt;
         vz += ((tz - pz) * k - vz * c) * dt;
+        if (r1 < 1) { // cap return speed so they glide home instead of snapping back
+          const vmax = R * (0.45 + 2.5 * r1 * r1), v = Math.hypot(vx, vy, vz);
+          if (v > vmax) { const f = vmax / v; vx *= f; vy *= f; vz *= f; }
+        }
       }
       px += vx * dt; py += vy * dt; pz += vz * dt;
       pos[i3] = px; pos[i3+1] = py; pos[i3+2] = pz;
@@ -749,7 +765,7 @@ function init(){
   let last = performance.now(), sndT = 0;
   function frame(now){
     requestAnimationFrame(frame);
-    const dt = Math.min((now - last) / 1000, 1 / 30); last = now; t += dt;
+    const dt = Math.min((now - last) / 1000, 1 / 30); last = now; t += dt; window.__simT = t;
     try { detect(now); } catch (e) { console.warn(e); }
     step(dt);
     if (bolts.visible) updateBolts(dt);
