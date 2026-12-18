@@ -8,17 +8,18 @@
   html,body{margin:0;height:100%;background:#000;overflow:hidden;font-family:system-ui,-apple-system,sans-serif;color:#dff6ff;touch-action:none;-webkit-user-select:none;user-select:none}
   canvas{display:block}
   video{display:none}
-  #start{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:radial-gradient(circle at 50% 40%,#0c2236,#000 70%);z-index:10;text-align:center;padding:24px}
+  #start{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:radial-gradient(circle at 50% 40%,#0c2236,#000 70%);z-index:10;text-align:center;padding:24px;overflow:auto}
   #start h1{margin:0;font-size:clamp(28px,7vw,52px);letter-spacing:.06em;font-weight:700;text-shadow:0 0 18px #4fd8ff}
-  #start p{margin:0;max-width:420px;opacity:.75;line-height:1.5;font-size:15px}
-  .row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
-  button{font:inherit;color:#dff6ff;background:rgba(40,120,170,.18);border:1px solid rgba(120,220,255,.45);border-radius:999px;padding:10px 18px;cursor:pointer}
+  #start p{margin:0;max-width:440px;opacity:.75;line-height:1.5;font-size:15px}
+  .lbl{font-size:12px;opacity:.6;margin-bottom:-8px;letter-spacing:.04em}
+  .row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+  button{font:inherit;color:#dff6ff;background:rgba(40,120,170,.18);border:1px solid rgba(120,220,255,.45);border-radius:999px;padding:9px 16px;cursor:pointer}
   button.on{background:rgba(80,200,255,.35);border-color:#8fe6ff}
-  #go{font-size:18px;padding:14px 34px;background:rgba(80,200,255,.3);box-shadow:0 0 24px rgba(80,200,255,.35)}
-  #hud{position:fixed;left:12px;top:12px;z-index:5;font-size:13px;line-height:1.6;background:rgba(0,0,0,.35);padding:8px 12px;border-radius:12px;backdrop-filter:blur(6px);pointer-events:none}
+  #go{font-size:18px;padding:14px 34px;background:rgba(80,200,255,.3);box-shadow:0 0 24px rgba(80,200,255,.35);margin-top:6px}
+  #hud{position:fixed;left:12px;top:calc(12px + env(safe-area-inset-top));z-index:5;font-size:13px;line-height:1.6;background:rgba(0,0,0,.4);padding:8px 12px;border-radius:12px;backdrop-filter:blur(6px);pointer-events:none}
   #mode{font-size:18px;font-weight:600;text-shadow:0 0 10px #4fd8ff}
-  #ctrl{position:fixed;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:5;display:flex;gap:8px}
-  #ctrl button{padding:8px 12px;font-size:13px;background:rgba(0,0,0,.45)}
+  #ctrl{position:fixed;right:12px;left:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:5;display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+  #ctrl button{padding:8px 12px;font-size:13px;background:rgba(0,0,0,.5)}
   #err{position:fixed;left:50%;bottom:80px;transform:translateX(-50%);background:#400;padding:10px 14px;border-radius:10px;display:none;z-index:20;max-width:90vw}
   .hidden{display:none!important}
 </style>
@@ -33,23 +34,30 @@
 <div id="start">
   <h1>⚔ TEN THOUSAND SWORDS</h1>
   <p>Open palm: swords orbit your hand. Point: they stream where you point. Fist: shield. Fist then open: burst. Swipe fast: launch them.</p>
+  <div class="lbl">SWORDS</div>
   <div class="row" id="counts">
     <button data-n="3000">3,000</button>
     <button data-n="6000">6,000</button>
     <button data-n="10000">10,000</button>
   </div>
+  <div class="lbl">STYLE</div>
+  <div class="row" id="styles"></div>
+  <div class="lbl">COLOR</div>
   <div class="row" id="themes">
     <button data-t="azure" class="on">Azure</button>
     <button data-t="gold">Gold</button>
     <button data-t="jade">Jade</button>
     <button data-t="crimson">Crimson</button>
   </div>
+  <div class="row"><button id="sndStart" class="on">🔊 Sound on</button></div>
   <button id="go">Summon the swords</button>
   <p id="status" style="font-size:13px"></p>
 </div>
 <div id="hud" class="hidden"><div id="mode">Raise your hand</div><div id="tips">✋ orbit · ☝️ stream · ✊ shield · ✊→✋ burst · swipe = launch</div></div>
 <div id="ctrl" class="hidden">
+  <button id="bStyle">Style</button>
   <button id="bThemes">Color</button>
+  <button id="bSound">🔊</button>
   <button id="bCam">Camera</button>
   <button id="bHide">Hide UI</button>
 </div>
@@ -71,19 +79,32 @@ const $ = id => document.getElementById(id);
 const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || Math.min(innerWidth, innerHeight) < 600;
 let COUNT = isMobile ? 3000 : 10000;
 let THEME = 'azure';
+let STYLE = 'classic';
+let SOUND = true;
+
+const STYLES = {
+  classic:   { label: 'Classic',   trail: 0 },
+  trails:    { label: 'Trails',    trail: 1.0 },
+  lightning: { label: 'Lightning', trail: 0.35, bolts: true },
+  flame:     { label: 'Flame',     trail: 0.6, embers: true },
+  ink:       { label: 'Ink',       trail: 0.8, ink: true },
+};
+const styleOrder = Object.keys(STYLES);
 
 // ---------- start screen ----------
-function markCount(){ document.querySelectorAll('#counts button').forEach(b => b.classList.toggle('on', +b.dataset.n === COUNT)); }
-markCount();
-document.querySelectorAll('#counts button').forEach(b => b.onclick = () => { COUNT = +b.dataset.n; markCount(); });
-document.querySelectorAll('#themes button').forEach(b => b.onclick = () => {
-  THEME = b.dataset.t;
-  document.querySelectorAll('#themes button').forEach(x => x.classList.toggle('on', x === b));
-});
+$('styles').innerHTML = styleOrder.map(k => `<button data-s="${k}">${STYLES[k].label}</button>`).join('');
+const mark = (sel, attr, val) => document.querySelectorAll(sel).forEach(b => b.classList.toggle('on', b.dataset[attr] === String(val)));
+mark('#counts button', 'n', COUNT); mark('#styles button', 's', STYLE);
+document.querySelectorAll('#counts button').forEach(b => b.onclick = () => { COUNT = +b.dataset.n; mark('#counts button', 'n', COUNT); });
+document.querySelectorAll('#styles button').forEach(b => b.onclick = () => { STYLE = b.dataset.s; mark('#styles button', 's', STYLE); });
+document.querySelectorAll('#themes button').forEach(b => b.onclick = () => { THEME = b.dataset.t; mark('#themes button', 't', THEME); });
+$('sndStart').onclick = () => { SOUND = !SOUND; $('sndStart').classList.toggle('on', SOUND); $('sndStart').textContent = SOUND ? '🔊 Sound on' : '🔇 Sound off'; };
 function showErr(msg){ const e = $('err'); e.textContent = msg; e.style.display = 'block'; }
 
+let sfx = null;
 $('go').onclick = async () => {
   $('go').disabled = true;
+  try { sfx = new SFX(); sfx.setMuted(!SOUND); } catch (e) { console.warn('audio off', e); }
   try {
     $('status').textContent = 'Starting camera…';
     await startCamera();
@@ -100,6 +121,105 @@ $('go').onclick = async () => {
     $('go').disabled = false;
   }
 };
+
+// ---------- sound (all synthesised, no files) ----------
+class SFX {
+  constructor(){
+    const ctx = this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+    ctx.resume();
+    this.master = ctx.createGain(); this.master.gain.value = 0.8;
+    const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 6;
+    this.master.connect(comp); comp.connect(ctx.destination);
+
+    const len = ctx.sampleRate * 2, buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    this.noise = buf;
+    const loopNoise = () => { const s = ctx.createBufferSource(); s.buffer = buf; s.loop = true; s.start(); return s; };
+
+    // low swarm hum
+    this.humF = ctx.createBiquadFilter(); this.humF.type = 'lowpass'; this.humF.frequency.value = 300; this.humF.Q.value = 4;
+    this.humG = ctx.createGain(); this.humG.gain.value = 0;
+    this.oscs = [55, 55.6, 110.3].map((f, i) => { const o = ctx.createOscillator(); o.type = i < 2 ? 'sawtooth' : 'sine'; o.frequency.value = f; o.connect(this.humF); o.start(); return o; });
+    this.humF.connect(this.humG); this.humG.connect(this.master);
+
+    // metallic "singing blades": inharmonic partials
+    this.ringG = ctx.createGain(); this.ringG.gain.value = 0;
+    this.rings = [1247, 1873, 2711, 3529].map(f => { const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = f; const g = ctx.createGain(); g.gain.value = 0.25; o.connect(g); g.connect(this.ringG); o.start(); return o; });
+    this.ringG.connect(this.master);
+
+    // air rush
+    this.airF = ctx.createBiquadFilter(); this.airF.type = 'bandpass'; this.airF.frequency.value = 1200; this.airF.Q.value = 0.8;
+    this.airG = ctx.createGain(); this.airG.gain.value = 0;
+    loopNoise().connect(this.airF); this.airF.connect(this.airG); this.airG.connect(this.master);
+
+    // fire roar (flame style)
+    this.fireF = ctx.createBiquadFilter(); this.fireF.type = 'lowpass'; this.fireF.frequency.value = 500;
+    this.fireG = ctx.createGain(); this.fireG.gain.value = 0;
+    loopNoise().connect(this.fireF); this.fireF.connect(this.fireG); this.fireG.connect(this.master);
+    this.lastCrackle = 0;
+  }
+  setMuted(m){ this.master.gain.setTargetAtTime(m ? 0 : 0.8, this.ctx.currentTime, 0.05); if (!m) this.ctx.resume(); }
+  update(speed, present, gesture, style){
+    const t = this.ctx.currentTime, s = Math.min(1, speed);
+    const pres = present ? 1 : 0.35;
+    const ink = style === 'ink';
+    this.humG.gain.setTargetAtTime((0.03 + s * 0.14) * pres * (ink ? 0.6 : 1), t, 0.12);
+    this.humF.frequency.setTargetAtTime(180 + s * 1400 + (gesture === 'fist' ? 500 : 0), t, 0.1);
+    const base = 48 + s * 34 + (gesture === 'fist' ? 30 : 0);
+    this.oscs[0].frequency.setTargetAtTime(base, t, 0.15);
+    this.oscs[1].frequency.setTargetAtTime(base * 1.011, t, 0.15);
+    this.oscs[2].frequency.setTargetAtTime(base * 2.005, t, 0.15);
+    const ring = ink ? 0 : (gesture === 'fist' ? 0.05 : 0.012 + s * 0.03) * pres;
+    this.ringG.gain.setTargetAtTime(ring * (0.75 + 0.25 * Math.sin(t * 44)), t, 0.2);
+    this.rings.forEach(o => o.detune.setTargetAtTime(s * 300 + (gesture === 'point' ? 200 : 0), t, 0.2));
+    this.airG.gain.setTargetAtTime(s * 0.35 * pres, t, 0.08);
+    this.airF.frequency.setTargetAtTime(500 + s * 2500, t, 0.08);
+    this.fireG.gain.setTargetAtTime(style === 'flame' ? (0.08 + s * 0.35) * pres : 0, t, 0.15);
+    this.fireF.frequency.setTargetAtTime(350 + s * 900, t, 0.1);
+    if (style === 'flame' && Math.random() < 0.25 * pres) this.click(0.06, 1800, 0.012);
+  }
+  burstNoise(dur, type, f0, f1, gain, q = 1){
+    const ctx = this.ctx, t = ctx.currentTime;
+    const src = ctx.createBufferSource(); src.buffer = this.noise;
+    const f = ctx.createBiquadFilter(); f.type = type; f.Q.value = q;
+    f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(gain, t + Math.min(0.06, dur * 0.2));
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    src.connect(f); f.connect(g); g.connect(this.master);
+    src.start(t, Math.random()); src.stop(t + dur + 0.05);
+  }
+  click(gain, freq, dur){
+    const ctx = this.ctx, t = ctx.currentTime;
+    const src = ctx.createBufferSource(); src.buffer = this.noise;
+    const f = ctx.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = freq;
+    const g = ctx.createGain(); g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    src.connect(f); f.connect(g); g.connect(this.master); src.start(t, Math.random() * 1.5); src.stop(t + dur + 0.02);
+  }
+  whoosh(){ this.burstNoise(0.7, 'bandpass', 3200, 350, 0.9, 1.2); this.burstNoise(0.45, 'highpass', 6000, 2500, 0.25); this.shing(0.12); }
+  shing(gain){
+    const ctx = this.ctx, t = ctx.currentTime;
+    [2350, 3720, 5110].forEach((fr, i) => {
+      const o = ctx.createOscillator(); o.type = 'triangle'; o.frequency.setValueAtTime(fr, t); o.frequency.exponentialRampToValueAtTime(fr * 0.96, t + 0.8);
+      const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(gain / (i + 1), t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.9);
+      o.connect(g); g.connect(this.master); o.start(t); o.stop(t + 1);
+    });
+  }
+  boom(){
+    const ctx = this.ctx, t = ctx.currentTime;
+    const o = ctx.createOscillator(); o.type = 'sine';
+    o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(32, t + 0.9);
+    const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(1.0, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.1);
+    o.connect(g); g.connect(this.master); o.start(t); o.stop(t + 1.2);
+    this.burstNoise(0.6, 'lowpass', 1800, 120, 0.8);
+    this.shing(0.08);
+  }
+  zap(){
+    const now = this.ctx.currentTime;
+    if (now - this.lastCrackle < 0.04) return; this.lastCrackle = now;
+    this.click(0.12 + Math.random() * 0.12, 1500 + Math.random() * 2500, 0.03 + Math.random() * 0.05);
+  }
+}
 
 // ---------- camera + tracker ----------
 const video = $('video');
@@ -133,12 +253,28 @@ function init(){
   const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 100);
   camera.position.set(0, 0, 10);
 
-  // webcam background, mirrored + cover-fit, dimmed so it doesn't bloom
+  // ---------- webcam background (mirrored, cover-fit; dimmed, or ink-wash paper) ----------
   const camTex = new THREE.VideoTexture(video);
-  camTex.colorSpace = THREE.SRGBColorSpace;
+  camTex.colorSpace = THREE.NoColorSpace; // decoded by hand in the shader
+  const bgMat = new THREE.ShaderMaterial({
+    uniforms: { map: { value: camTex }, uvT: { value: new THREE.Vector4(-1, 1, 1, 0) }, mode: { value: 0 }, on: { value: 1 } },
+    vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
+    fragmentShader: `
+      uniform sampler2D map; uniform vec4 uvT; uniform float mode; uniform float on; varying vec2 vUv;
+      void main(){
+        vec3 paper = vec3(0.80, 0.75, 0.64);
+        vec3 c = pow(texture2D(map, vUv * uvT.xy + uvT.zw).rgb, vec3(2.2));
+        float l = dot(c, vec3(0.299, 0.587, 0.114));
+        vec3 col = mode < 0.5 ? c * 0.42 : mix(paper * 0.62, paper, smoothstep(0.02, 0.45, l));
+        if (on < 0.5) col = mode < 0.5 ? vec3(0.0) : paper;
+        gl_FragColor = vec4(col, 1.0);
+      }`,
+    depthTest: false, depthWrite: false
+  });
+  const bg = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), bgMat);
+  bg.frustumCulled = false; bg.renderOrder = -1000;
+  scene.add(bg);
   let showCam = true;
-  scene.background = camTex;
-  scene.backgroundIntensity = 0.42;
 
   let viewH, viewW, R;
   function fitView(){
@@ -148,8 +284,8 @@ function init(){
     viewW = viewH * camera.aspect;
     R = Math.min(viewW, viewH);
     const va = video.videoWidth / video.videoHeight, sa = innerWidth / innerHeight;
-    if (va > sa) { const rx = sa / va; camTex.repeat.set(-rx, 1); camTex.offset.set((1 + rx) / 2, 0); }
-    else { const ry = va / sa; camTex.repeat.set(-1, ry); camTex.offset.set(1, (1 - ry) / 2); }
+    if (va > sa) { const rx = sa / va; bgMat.uniforms.uvT.value.set(-rx, 1, (1 + rx) / 2, 0); }
+    else { const ry = va / sa; bgMat.uniforms.uvT.value.set(-1, ry, 1, (1 - ry) / 2); }
   }
   fitView();
 
@@ -165,7 +301,7 @@ function init(){
   blade.moveTo(0, 0.36); blade.lineTo(0.021, 0.29); blade.lineTo(0.017, 0.02); blade.lineTo(-0.017, 0.02); blade.lineTo(-0.021, 0.29); blade.closePath();
   const core = new THREE.Shape();
   core.moveTo(0, 0.33); core.lineTo(0.005, 0.29); core.lineTo(0.004, 0.03); core.lineTo(-0.004, 0.03); core.lineTo(-0.005, 0.29); core.closePath();
-  let swordGeo = mergeGeometries([
+  const swordGeo = mergeGeometries([
     piece(new THREE.ShapeGeometry(blade), [1.0, 1.0, 1.0]),
     piece(new THREE.ShapeGeometry(core).translate(0, 0, 0.001), [1.8, 1.8, 1.8]),
     piece(new THREE.ShapeGeometry(rect(-0.058, 0, 0.058, 0.022)), [1.3, 1.0, 0.45]),
@@ -181,19 +317,77 @@ function init(){
   mesh.frustumCulled = false;
   scene.add(mesh);
 
+  // ---------- trails: crossed tapered ribbons behind each sword, length follows speed ----------
+  function ribbon(rotY){
+    const g = new THREE.BufferGeometry();
+    const w = 0.035;
+    g.setAttribute('position', new THREE.Float32BufferAttribute([-w,0,0, w,0,0, 0,-1,0], 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute([1,1,1,0.9, 1,1,1,0.9, 0,0,0,0], 4));
+    g.rotateY(rotY);
+    return g;
+  }
+  const trailGeo = mergeGeometries([ribbon(0), ribbon(Math.PI / 2)]);
+  const trailMat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, opacity: 0.6 });
+  const trail = new THREE.InstancedMesh(trailGeo, trailMat, N);
+  trail.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  trail.frustumCulled = false;
+  trail.renderOrder = 1;
+  scene.add(trail);
+
+  // ---------- lightning bolts ----------
+  const NB = isMobile ? 30 : 50, SEG = 9, COPIES = 3;
+  const boltPos = new Float32Array(NB * SEG * 2 * 3 * COPIES);
+  const boltGeo = new THREE.BufferGeometry();
+  boltGeo.setAttribute('position', new THREE.BufferAttribute(boltPos, 3).setUsage(THREE.DynamicDrawUsage));
+  const boltMat = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
+  const bolts = new THREE.LineSegments(boltGeo, boltMat);
+  bolts.frustumCulled = false; bolts.visible = false;
+  scene.add(bolts);
+
+  // ---------- embers (flame) ----------
+  const NE = isMobile ? 1200 : 2500;
+  const ePos = new Float32Array(NE * 3), eVel = new Float32Array(NE * 3), eCol = new Float32Array(NE * 3), eLife = new Float32Array(NE), eMax = new Float32Array(NE);
+  for (let i = 0; i < NE; i++) ePos[i*3+2] = 999;
+  const eGeo = new THREE.BufferGeometry();
+  eGeo.setAttribute('position', new THREE.BufferAttribute(ePos, 3).setUsage(THREE.DynamicDrawUsage));
+  eGeo.setAttribute('color', new THREE.BufferAttribute(eCol, 3).setUsage(THREE.DynamicDrawUsage));
+  const dot = document.createElement('canvas'); dot.width = dot.height = 64;
+  { const g = dot.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.35, 'rgba(255,255,255,0.5)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 64, 64); }
+  const eMat = new THREE.PointsMaterial({ size: 0.1, map: new THREE.CanvasTexture(dot), vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+  const embers = new THREE.Points(eGeo, eMat);
+  embers.frustumCulled = false; embers.visible = false;
+  scene.add(embers);
+  let eNext = 0;
+
+  // ---------- colours per style/theme ----------
   const THEMES = { azure: [0.52, 0.06], gold: [0.11, 0.03], jade: [0.40, 0.05], crimson: [0.98, 0.03] };
   const themeOrder = Object.keys(THEMES);
-  function applyTheme(){
+  function applyColors(){
     const [h, spread] = THEMES[THEME], c = new THREE.Color();
     for (let i = 0; i < N; i++) {
-      c.setHSL((h + (Math.random() - 0.5) * spread + 1) % 1, 0.85, 0.45 + Math.random() * 0.2);
-      c.multiplyScalar(0.9 + Math.random() * 0.5);
-      if (Math.random() < 0.04) c.setRGB(1.6, 1.6, 1.6); // a few white-hot swords
+      const r = Math.random();
+      if (STYLE === 'ink') {
+        const v = 0.02 + Math.random() * 0.08; c.setRGB(v, v, v * 1.05);
+        if (r < 0.03) c.setRGB(0.55, 0.06, 0.04); // a few cinnabar-red seals
+      } else if (STYLE === 'flame') {
+        c.setHSL(0.02 + Math.random() * 0.09, 1, 0.5 + Math.random() * 0.15); c.multiplyScalar(0.7 + Math.random() * 0.5);
+        if (r < 0.05) c.setRGB(1.5, 1.2, 0.7);
+      } else if (STYLE === 'lightning') {
+        c.setHSL((h + (Math.random() - 0.5) * spread + 1) % 1, 0.9, 0.4 + Math.random() * 0.15); c.multiplyScalar(0.45 + Math.random() * 0.35);
+        if (r < 0.04) c.setRGB(1.3, 1.3, 1.5);
+      } else {
+        c.setHSL((h + (Math.random() - 0.5) * spread + 1) % 1, 0.85, 0.45 + Math.random() * 0.2); c.multiplyScalar(0.9 + Math.random() * 0.5);
+        if (r < 0.04) c.setRGB(1.6, 1.6, 1.6);
+      }
       mesh.setColorAt(i, c);
     }
     mesh.instanceColor.needsUpdate = true;
+    trail.instanceColor = mesh.instanceColor;
+    const bc = new THREE.Color().setHSL(h, 0.8, 0.7).multiplyScalar(2.6);
+    boltMat.color.copy(bc).lerp(new THREE.Color(3.2, 3.2, 3.5), 0.6);
   }
-  applyTheme();
 
   // ---------- bloom ----------
   const composer = new EffectComposer(renderer);
@@ -201,6 +395,22 @@ function init(){
   const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth / 2, innerHeight / 2), 0.75, 0.35, 0.62);
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
+
+  function applyStyle(){
+    const st = STYLES[STYLE];
+    applyColors();
+    trail.visible = st.trail > 0;
+    trailMat.blending = st.ink ? THREE.NormalBlending : THREE.AdditiveBlending;
+    trailMat.opacity = st.ink ? 0.3 : STYLE === 'trails' ? 0.2 : 0.13;
+    trailMat.needsUpdate = true;
+    bolts.visible = !!st.bolts;
+    embers.visible = !!st.embers;
+    bloom.enabled = !st.ink;
+    bloom.strength = STYLE === 'classic' ? 0.75 : 0.6;
+    bgMat.uniforms.mode.value = st.ink ? 1 : 0;
+    mat.color.setScalar(1);
+    $('mode').style.textShadow = st.ink ? 'none' : '0 0 10px #4fd8ff';
+  }
 
   // ---------- per-sword state ----------
   const pos = new Float32Array(N * 3), vel = new Float32Array(N * 3), dir = new Float32Array(N * 3);
@@ -213,16 +423,16 @@ function init(){
     dir[i*3+1] = 1;
     orbitR[i] = Math.pow(Math.random(), 0.7);
     phase[i] = Math.random() * Math.PI * 2;
-    spd[i] = (0.6 + Math.random() * 0.8) * (Math.random() < 0.5 ? 1 : 1);
+    spd[i] = 0.6 + Math.random() * 0.8;
     tilt[i] = (Math.random() - 0.5) * 2.2;
     K[i] = 14 + Math.random() * 26;
     roll[i] = Math.random() * Math.PI * 2;
     rollSpd[i] = (Math.random() - 0.5) * 3;
     sOff[i] = Math.random();
-    lastS[i] = 0;
     const y = 1 - (i / (N - 1)) * 2, r = Math.sqrt(1 - y * y), th = golden * i;
     sph[i*3] = Math.cos(th) * r; sph[i*3+1] = y; sph[i*3+2] = Math.sin(th) * r;
   }
+  applyStyle();
 
   // ---------- hands ----------
   const mkHand = () => ({ present: false, lastSeen: -1, pos: new THREE.Vector3(), raw: new THREE.Vector3(), rawPrev: new THREE.Vector3(),
@@ -262,7 +472,6 @@ function init(){
       return { lm, c };
     }).sort((a, b) => a.c.x - b.c.x);
 
-    // keep hand slots stable: if only one hand, put it in whichever slot is nearer
     let slots = [null, null];
     if (found.length === 2) slots = found;
     else if (found.length === 1) {
@@ -294,9 +503,9 @@ function init(){
         if (h.candN >= 3 && g !== h.gesture) {
           const prev = h.gesture; h.gesture = g;
           if (prev === 'fist' && g === 'open') burst(hi);
+          else if (g === 'fist' && sfx) sfx.shing(0.05);
         }
       }
-      // fast swipe -> launch
       if (h.vel.length() > R * 2.4 && t - h.lastFlick > 0.9 && h.gesture !== 'fist') launch(hi);
     });
   }
@@ -313,16 +522,18 @@ function init(){
       vel[i*3] += vx + (Math.random() - 0.5) * sp; vel[i*3+1] += vy + (Math.random() - 0.5) * sp; vel[i*3+2] += (Math.random() - 0.5) * sp;
       free[i] = 0.7 + Math.random() * 0.7;
     }
+    if (sfx) sfx.whoosh();
     flash('💨 LAUNCH');
   }
   function burst(hi){
     const h = hands[hi];
     for (let i = 0; i < N; i++) if (handFor(i) === hi) {
-      let dx = pos[i*3] - h.pos.x, dy = pos[i*3+1] - h.pos.y, dz = pos[i*3+2];
+      const dx = pos[i*3] - h.pos.x, dy = pos[i*3+1] - h.pos.y, dz = pos[i*3+2];
       const l = Math.hypot(dx, dy, dz) || 1, s = R * (1.6 + Math.random() * 1.4);
       vel[i*3] = dx / l * s; vel[i*3+1] = dy / l * s; vel[i*3+2] = dz / l * s;
       free[i] = 0.35 + Math.random() * 0.4;
     }
+    if (sfx) sfx.boom();
     flash('💥 BURST');
   }
   let flashUntil = 0, flashText = '';
@@ -330,10 +541,13 @@ function init(){
 
   // ---------- simulation ----------
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), qr = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
-  const vD = new THREE.Vector3(), vP = new THREE.Vector3(), vS = new THREE.Vector3();
+  const vD = new THREE.Vector3(), vP = new THREE.Vector3(), vS = new THREE.Vector3(), vT = new THREE.Vector3(), vTS = new THREE.Vector3();
+  let avgSpeed = 0;
   function step(dt){
     const S = R * (N > 7000 ? 0.045 : N > 4000 ? 0.052 : 0.062);
+    const trailF = STYLES[STYLE].trail, trailOn = trailF > 0;
     vS.set(S, S, S);
+    let spSum = 0;
     for (let i = 0; i < N; i++) {
       const i3 = i * 3;
       let px = pos[i3], py = pos[i3+1], pz = pos[i3+2];
@@ -362,8 +576,8 @@ function init(){
           k *= 2.2;
         } else if (g === 'point') {
           const L = R * 1.5;
-          let s = (t * 0.55 + sOff[i]) % 1;
-          if (s < lastS[i]) { // respawn at fingertip
+          const s = (t * 0.55 + sOff[i]) % 1;
+          if (s < lastS[i]) {
             px = h.tip.x + (Math.random() - 0.5) * R * 0.03; py = h.tip.y + (Math.random() - 0.5) * R * 0.03; pz = 0;
             vx = h.dir.x * L * 0.6; vy = h.dir.y * L * 0.6; vz = 0;
           }
@@ -375,7 +589,7 @@ function init(){
           ty = h.tip.y + h.dir.y * dist + qy * Math.cos(ang) * spread;
           tz = Math.sin(ang) * spread;
           k *= 2.5;
-        } else { // open palm: tilted orbital rings
+        } else {
           const r = R * (0.1 + orbitR[i] * 0.3);
           const a = phase[i] + t * spd[i] * 1.6 / (0.35 + orbitR[i]);
           const lx = Math.cos(a) * r, ly = Math.sin(a) * r;
@@ -393,8 +607,8 @@ function init(){
       pos[i3] = px; pos[i3+1] = py; pos[i3+2] = pz;
       vel[i3] = vx; vel[i3+1] = vy; vel[i3+2] = vz;
 
-      // point along motion
       const sp = Math.hypot(vx, vy, vz);
+      spSum += sp;
       let dx = dir[i3], dy = dir[i3+1], dz = dir[i3+2];
       if (sp > R * 0.02) {
         const f = Math.min(1, dt * 14);
@@ -409,8 +623,84 @@ function init(){
       vP.set(px, py, pz);
       m4.compose(vP, q, vS);
       mesh.setMatrixAt(i, m4);
+      if (trailOn) {
+        const len = Math.min(sp / (R * 0.45), 6) * trailF + 0.04;
+        vT.set(px - dx * 0.45 * S, py - dy * 0.45 * S, pz - dz * 0.45 * S);
+        vTS.set(S, S * len, S);
+        m4.compose(vT, q, vTS);
+        trail.setMatrixAt(i, m4);
+      }
     }
     mesh.instanceMatrix.needsUpdate = true;
+    if (trailOn) trail.instanceMatrix.needsUpdate = true;
+    avgSpeed = spSum / N / R;
+  }
+
+  // ---------- lightning ----------
+  let boltTimer = 0;
+  function updateBolts(dt){
+    boltTimer -= dt;
+    boltMat.opacity = 0.55 + Math.random() * 0.45;
+    mat.color.setScalar(0.8 + Math.random() * 0.3);
+    if (boltTimer > 0) return;
+    boltTimer = 0.045 + Math.random() * 0.04;
+    const maxL = R * 0.55, w = R * 0.0025;
+    let o = 0;
+    for (let b = 0; b < NB; b++) {
+      const i = (Math.random() * N) | 0;
+      const ax = pos[i*3], ay = pos[i*3+1], az = pos[i*3+2];
+      let bx, by, bz;
+      const hi = handFor(i);
+      if (hi >= 0 && Math.random() < 0.4) { const h = hands[hi]; bx = h.pos.x; by = h.pos.y; bz = 0; }
+      else { const j = (Math.random() * N) | 0; bx = pos[j*3]; by = pos[j*3+1]; bz = pos[j*3+2]; }
+      let ddx = bx - ax, ddy = by - ay, ddz = bz - az;
+      let L = Math.hypot(ddx, ddy, ddz) || 1e-3;
+      if (L > maxL) { const s = maxL / L; ddx *= s; ddy *= s; ddz *= s; L = maxL; }
+      const nx = -ddy / L, ny = ddx / L;
+      let lx = ax, ly = ay, lz = az;
+      for (let k = 1; k <= SEG; k++) {
+        const f = k / SEG, inner = k < SEG ? 1 : 0, j = inner * (Math.random() - 0.5) * L * 0.28;
+        const cx = ax + ddx * f + nx * j, cy = ay + ddy * f + ny * j, cz = az + ddz * f + inner * (Math.random() - 0.5) * L * 0.1;
+        for (let cp = 0; cp < COPIES; cp++) { // parallel copies = thicker bolt
+          const ox = nx * w * (cp - 1), oy = ny * w * (cp - 1);
+          boltPos[o++] = lx + ox; boltPos[o++] = ly + oy; boltPos[o++] = lz;
+          boltPos[o++] = cx + ox; boltPos[o++] = cy + oy; boltPos[o++] = cz;
+        }
+        lx = cx; ly = cy; lz = cz;
+      }
+    }
+    boltGeo.attributes.position.needsUpdate = true;
+    if (sfx && SOUND && Math.random() < 0.6) sfx.zap();
+  }
+
+  // ---------- embers ----------
+  function updateEmbers(dt){
+    mat.color.setRGB(0.85 + Math.random() * 0.2, 0.8 + Math.random() * 0.15, 0.75);
+    eMat.size = R * 0.016;
+    const spawn = Math.min(NE, Math.floor((350 + avgSpeed * 900) * dt + Math.random()));
+    for (let s = 0; s < spawn; s++) {
+      const e = eNext; eNext = (eNext + 1) % NE;
+      const i = (Math.random() * N) | 0;
+      ePos[e*3] = pos[i*3] + (Math.random() - 0.5) * R * 0.02;
+      ePos[e*3+1] = pos[i*3+1] + (Math.random() - 0.5) * R * 0.02;
+      ePos[e*3+2] = pos[i*3+2];
+      eVel[e*3] = vel[i*3] * 0.15 + (Math.random() - 0.5) * R * 0.08;
+      eVel[e*3+1] = vel[i*3+1] * 0.15 + R * (0.05 + Math.random() * 0.12);
+      eVel[e*3+2] = (Math.random() - 0.5) * R * 0.05;
+      eMax[e] = eLife[e] = 0.5 + Math.random() * 0.9;
+    }
+    for (let e = 0; e < NE; e++) {
+      if (eLife[e] <= 0) { eCol[e*3] = eCol[e*3+1] = eCol[e*3+2] = 0; continue; }
+      eLife[e] -= dt;
+      eVel[e*3+1] += R * 0.25 * dt;
+      eVel[e*3] += (Math.random() - 0.5) * R * 0.6 * dt;
+      const d = 1 - 1.2 * dt; eVel[e*3] *= d; eVel[e*3+1] *= d; eVel[e*3+2] *= d;
+      ePos[e*3] += eVel[e*3] * dt; ePos[e*3+1] += eVel[e*3+1] * dt; ePos[e*3+2] += eVel[e*3+2] * dt;
+      const f = Math.max(0, eLife[e] / eMax[e]), f2 = f * f;
+      eCol[e*3] = 1.6 * f; eCol[e*3+1] = (0.35 + 0.9 * f2) * f; eCol[e*3+2] = 0.15 * f2 * f;
+    }
+    eGeo.attributes.position.needsUpdate = true;
+    eGeo.attributes.color.needsUpdate = true;
   }
 
   // ---------- HUD ----------
@@ -426,15 +716,27 @@ function init(){
   }
 
   // ---------- controls ----------
-  $('bThemes').onclick = () => { THEME = themeOrder[(themeOrder.indexOf(THEME) + 1) % themeOrder.length]; applyTheme(); };
-  $('bCam').onclick = () => { showCam = !showCam; scene.background = showCam ? camTex : null; };
+  const setStyle = s => { STYLE = s; applyStyle(); flash('⚔ ' + STYLES[s].label.toUpperCase()); };
+  $('bStyle').onclick = () => setStyle(styleOrder[(styleOrder.indexOf(STYLE) + 1) % styleOrder.length]);
+  $('bThemes').onclick = () => { THEME = themeOrder[(themeOrder.indexOf(THEME) + 1) % themeOrder.length]; applyColors(); };
+  const sndLabel = () => $('bSound').textContent = SOUND ? '🔊' : '🔇';
+  sndLabel();
+  $('bSound').onclick = () => { SOUND = !SOUND; if (!sfx) { try { sfx = new SFX(); } catch {} } if (sfx) sfx.setMuted(!SOUND); sndLabel(); };
+  $('bCam').onclick = () => { showCam = !showCam; bgMat.uniforms.on.value = showCam ? 1 : 0; };
   let uiHidden = false;
   const toggleUI = () => { uiHidden = !uiHidden; $('hud').classList.toggle('hidden', uiHidden); $('ctrl').classList.toggle('hidden', uiHidden); };
   $('bHide').onclick = e => { e.stopPropagation(); toggleUI(); };
   renderer.domElement.addEventListener('dblclick', () => { if (uiHidden) toggleUI(); });
   let lastTap = 0;
   renderer.domElement.addEventListener('touchend', () => { const n = performance.now(); if (n - lastTap < 300 && uiHidden) toggleUI(); lastTap = n; });
-  addEventListener('keydown', e => { if (e.key === 'h') toggleUI(); if (e.key === 'c') $('bThemes').click(); });
+  addEventListener('keydown', e => {
+    if (e.key === 'h') toggleUI();
+    if (e.key === 'c') $('bThemes').click();
+    if (e.key === 's') $('bStyle').click();
+    if (e.key === 'm') $('bSound').click();
+    const n = +e.key; if (n >= 1 && n <= styleOrder.length) setStyle(styleOrder[n - 1]);
+  });
+  document.addEventListener('visibilitychange', () => { if (sfx) { if (document.hidden) sfx.ctx.suspend(); else if (SOUND) sfx.ctx.resume(); } });
 
   addEventListener('resize', () => {
     renderer.setSize(innerWidth, innerHeight);
@@ -444,16 +746,24 @@ function init(){
   });
 
   // ---------- loop ----------
-  let last = performance.now();
+  let last = performance.now(), sndT = 0;
   function frame(now){
     requestAnimationFrame(frame);
     const dt = Math.min((now - last) / 1000, 1 / 30); last = now; t += dt;
     try { detect(now); } catch (e) { console.warn(e); }
     step(dt);
+    if (bolts.visible) updateBolts(dt);
+    if (embers.visible) updateEmbers(dt);
+    if (sfx && SOUND && (sndT -= dt) <= 0) {
+      sndT = 0.05;
+      const ph = hands.find(h => h.present);
+      sfx.update(avgSpeed / 1.2, !!ph, ph ? ph.gesture : 'idle', STYLE);
+    }
     hud();
     composer.render();
   }
   requestAnimationFrame(frame);
+  window.__swords = { setStyle };
 }
 </script>
 </body>
