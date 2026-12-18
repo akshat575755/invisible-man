@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Ten Thousand Swords</title>
+<style>
+  html,body{margin:0;height:100%;background:#000;overflow:hidden;font-family:system-ui,-apple-system,sans-serif;color:#dff6ff;touch-action:none;-webkit-user-select:none;user-select:none}
+  canvas{display:block}
+  video{display:none}
+  #start{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:radial-gradient(circle at 50% 40%,#0c2236,#000 70%);z-index:10;text-align:center;padding:24px}
+  #start h1{margin:0;font-size:clamp(28px,7vw,52px);letter-spacing:.06em;font-weight:700;text-shadow:0 0 18px #4fd8ff}
+  #start p{margin:0;max-width:420px;opacity:.75;line-height:1.5;font-size:15px}
+  .row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+  button{font:inherit;color:#dff6ff;background:rgba(40,120,170,.18);border:1px solid rgba(120,220,255,.45);border-radius:999px;padding:10px 18px;cursor:pointer}
+  button.on{background:rgba(80,200,255,.35);border-color:#8fe6ff}
+  #go{font-size:18px;padding:14px 34px;background:rgba(80,200,255,.3);box-shadow:0 0 24px rgba(80,200,255,.35)}
+  #hud{position:fixed;left:12px;top:12px;z-index:5;font-size:13px;line-height:1.6;background:rgba(0,0,0,.35);padding:8px 12px;border-radius:12px;backdrop-filter:blur(6px);pointer-events:none}
+  #mode{font-size:18px;font-weight:600;text-shadow:0 0 10px #4fd8ff}
+  #ctrl{position:fixed;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:5;display:flex;gap:8px}
+  #ctrl button{padding:8px 12px;font-size:13px;background:rgba(0,0,0,.45)}
+  #err{position:fixed;left:50%;bottom:80px;transform:translateX(-50%);background:#400;padding:10px 14px;border-radius:10px;display:none;z-index:20;max-width:90vw}
+  .hidden{display:none!important}
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<div id="start">
+  <h1>⚔ TEN THOUSAND SWORDS</h1>
+  <p>Open palm: swords orbit your hand. Point: they stream where you point. Fist: shield. Fist then open: burst. Swipe fast: launch them.</p>
+  <div class="row" id="counts">
+    <button data-n="3000">3,000</button>
+    <button data-n="6000">6,000</button>
+    <button data-n="10000">10,000</button>
+  </div>
+  <div class="row" id="themes">
+    <button data-t="azure" class="on">Azure</button>
+    <button data-t="gold">Gold</button>
+    <button data-t="jade">Jade</button>
+    <button data-t="crimson">Crimson</button>
+  </div>
+  <button id="go">Summon the swords</button>
+  <p id="status" style="font-size:13px"></p>
+</div>
+<div id="hud" class="hidden"><div id="mode">Raise your hand</div><div id="tips">✋ orbit · ☝️ stream · ✊ shield · ✊→✋ burst · swipe = launch</div></div>
+<div id="ctrl" class="hidden">
+  <button id="bThemes">Color</button>
+  <button id="bCam">Camera</button>
+  <button id="bHide">Hide UI</button>
+</div>
+<div id="err"></div>
+<video id="video" playsinline muted autoplay></video>
+
+<script type="module">
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+
+const MP = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
+const MODEL = 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
+
+const $ = id => document.getElementById(id);
+const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || Math.min(innerWidth, innerHeight) < 600;
+let COUNT = isMobile ? 3000 : 10000;
+let THEME = 'azure';
+
+// ---------- start screen ----------
+function markCount(){ document.querySelectorAll('#counts button').forEach(b => b.classList.toggle('on', +b.dataset.n === COUNT)); }
+markCount();
+document.querySelectorAll('#counts button').forEach(b => b.onclick = () => { COUNT = +b.dataset.n; markCount(); });
+document.querySelectorAll('#themes button').forEach(b => b.onclick = () => {
+  THEME = b.dataset.t;
+  document.querySelectorAll('#themes button').forEach(x => x.classList.toggle('on', x === b));
+});
+function showErr(msg){ const e = $('err'); e.textContent = msg; e.style.display = 'block'; }
+
+$('go').onclick = async () => {
+  $('go').disabled = true;
+  try {
+    $('status').textContent = 'Starting camera…';
+    await startCamera();
+    $('status').textContent = 'Loading hand tracking…';
+    await loadTracker();
+    $('start').classList.add('hidden');
+    $('hud').classList.remove('hidden');
+    $('ctrl').classList.remove('hidden');
+    init();
+  } catch (e) {
+    console.error(e);
+    $('status').textContent = '';
+    showErr('Could not start: ' + (e.message || e) + '. Allow camera access and try again.');
+    $('go').disabled = false;
+  }
+};
+
+// ---------- camera + tracker ----------
+const video = $('video');
+async function startCamera(){
+  const stream = await navigator.mediaDevices.getUserMedia({
+    video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false
+  });
+  video.srcObject = stream;
+  await video.play();
+  if (!video.videoWidth) await new Promise(r => video.onloadedmetadata = r);
+}
+let landmarker;
+async function loadTracker(){
+  const { FilesetResolver, HandLandmarker } = await import(MP + '/vision_bundle.mjs');
+  const fs = await FilesetResolver.forVisionTasks(MP + '/wasm');
+  const opts = d => ({ baseOptions: { modelAssetPath: MODEL, delegate: d }, runningMode: 'VIDEO', numHands: 2,
+    minHandDetectionConfidence: 0.6, minHandPresenceConfidence: 0.5, minTrackingConfidence: 0.5 });
+  try { landmarker = await HandLandmarker.createFromOptions(fs, opts('GPU')); }
+  catch { landmarker = await HandLandmarker.createFromOptions(fs, opts('CPU')); }
+}
+
+// ---------- main ----------
+function init(){
+  const N = COUNT;
+  const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, isMobile ? 1.5 : 2));
+  renderer.setSize(innerWidth, innerHeight);
+  document.body.appendChild(renderer.domElement);
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 100);
+  camera.position.set(0, 0, 10);
+
+  // webcam background, mirrored + cover-fit, dimmed so it doesn't bloom
+  const camTex = new THREE.VideoTexture(video);
+  camTex.colorSpace = THREE.SRGBColorSpace;
+  let showCam = true;
+  scene.background = camTex;
+  scene.backgroundIntensity = 0.42;
+
+  let viewH, viewW, R;
+  function fitView(){
+    camera.aspect = innerWidth / innerHeight;
+    camera.updateProjectionMatrix();
+    viewH = 2 * camera.position.z * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+    viewW = viewH * camera.aspect;
+    R = Math.min(viewW, viewH);
+    const va = video.videoWidth / video.videoHeight, sa = innerWidth / innerHeight;
+    if (va > sa) { const rx = sa / va; camTex.repeat.set(-rx, 1); camTex.offset.set((1 + rx) / 2, 0); }
+    else { const ry = va / sa; camTex.repeat.set(-1, ry); camTex.offset.set(1, (1 - ry) / 2); }
+  }
+  fitView();
+
+  // ---------- sword geometry (length normalised to 1, centred) ----------
+  function piece(geo, c){
+    const n = geo.attributes.position.count, col = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) { col[i*3] = c[0]; col[i*3+1] = c[1]; col[i*3+2] = c[2]; }
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    return geo;
+  }
+  function rect(x0, y0, x1, y1){ const s = new THREE.Shape(); s.moveTo(x0,y0); s.lineTo(x1,y0); s.lineTo(x1,y1); s.lineTo(x0,y1); s.closePath(); return s; }
+  const blade = new THREE.Shape();
+  blade.moveTo(0, 0.36); blade.lineTo(0.021, 0.29); blade.lineTo(0.017, 0.02); blade.lineTo(-0.017, 0.02); blade.lineTo(-0.021, 0.29); blade.closePath();
+  const core = new THREE.Shape();
+  core.moveTo(0, 0.33); core.lineTo(0.005, 0.29); core.lineTo(0.004, 0.03); core.lineTo(-0.004, 0.03); core.lineTo(-0.005, 0.29); core.closePath();
+  let swordGeo = mergeGeometries([
+    piece(new THREE.ShapeGeometry(blade), [1.0, 1.0, 1.0]),
+    piece(new THREE.ShapeGeometry(core).translate(0, 0, 0.001), [1.8, 1.8, 1.8]),
+    piece(new THREE.ShapeGeometry(rect(-0.058, 0, 0.058, 0.022)), [1.3, 1.0, 0.45]),
+    piece(new THREE.ShapeGeometry(rect(-0.009, -0.085, 0.009, 0)), [0.45, 0.45, 0.55]),
+    piece(new THREE.CircleGeometry(0.017, 8).translate(0, -0.095, 0), [1.3, 1.0, 0.45]),
+  ]);
+  swordGeo.translate(0, -0.13, 0);
+  swordGeo.scale(1 / 0.47, 1 / 0.47, 1 / 0.47);
+
+  const mat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide });
+  const mesh = new THREE.InstancedMesh(swordGeo, mat, N);
+  mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  mesh.frustumCulled = false;
+  scene.add(mesh);
+
+  const THEMES = { azure: [0.52, 0.06], gold: [0.11, 0.03], jade: [0.40, 0.05], crimson: [0.98, 0.03] };
+  const themeOrder = Object.keys(THEMES);
+  function applyTheme(){
+    const [h, spread] = THEMES[THEME], c = new THREE.Color();
+    for (let i = 0; i < N; i++) {
+      c.setHSL((h + (Math.random() - 0.5) * spread + 1) % 1, 0.85, 0.45 + Math.random() * 0.2);
+      c.multiplyScalar(0.9 + Math.random() * 0.5);
+      if (Math.random() < 0.04) c.setRGB(1.6, 1.6, 1.6); // a few white-hot swords
+      mesh.setColorAt(i, c);
+    }
+    mesh.instanceColor.needsUpdate = true;
+  }
+  applyTheme();
+
+  // ---------- bloom ----------
+  const composer = new EffectComposer(renderer);
+  composer.addPass(new RenderPass(scene, camera));
+  const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth / 2, innerHeight / 2), 0.75, 0.35, 0.62);
+  composer.addPass(bloom);
+  composer.addPass(new OutputPass());
+
+  // ---------- per-sword state ----------
+  const pos = new Float32Array(N * 3), vel = new Float32Array(N * 3), dir = new Float32Array(N * 3);
+  const orbitR = new Float32Array(N), phase = new Float32Array(N), spd = new Float32Array(N), tilt = new Float32Array(N);
+  const K = new Float32Array(N), roll = new Float32Array(N), rollSpd = new Float32Array(N), sOff = new Float32Array(N);
+  const lastS = new Float32Array(N), free = new Float32Array(N), sph = new Float32Array(N * 3);
+  const golden = Math.PI * (3 - Math.sqrt(5));
+  for (let i = 0; i < N; i++) {
+    pos[i*3] = (Math.random() - 0.5) * viewW; pos[i*3+1] = (Math.random() - 0.5) * viewH; pos[i*3+2] = (Math.random() - 0.5) * 2;
+    dir[i*3+1] = 1;
+    orbitR[i] = Math.pow(Math.random(), 0.7);
+    phase[i] = Math.random() * Math.PI * 2;
+    spd[i] = (0.6 + Math.random() * 0.8) * (Math.random() < 0.5 ? 1 : 1);
+    tilt[i] = (Math.random() - 0.5) * 2.2;
+    K[i] = 14 + Math.random() * 26;
+    roll[i] = Math.random() * Math.PI * 2;
+    rollSpd[i] = (Math.random() - 0.5) * 3;
+    sOff[i] = Math.random();
+    lastS[i] = 0;
+    const y = 1 - (i / (N - 1)) * 2, r = Math.sqrt(1 - y * y), th = golden * i;
+    sph[i*3] = Math.cos(th) * r; sph[i*3+1] = y; sph[i*3+2] = Math.sin(th) * r;
+  }
+
+  // ---------- hands ----------
+  const mkHand = () => ({ present: false, lastSeen: -1, pos: new THREE.Vector3(), raw: new THREE.Vector3(), rawPrev: new THREE.Vector3(),
+    vel: new THREE.Vector3(), tip: new THREE.Vector3(), dir: new THREE.Vector3(1, 0, 0), gesture: 'open', cand: 'open', candN: 0,
+    lastFlick: -10, init: false });
+  const hands = [mkHand(), mkHand()];
+  const tmpA = new THREE.Vector3(), tmpB = new THREE.Vector3();
+
+  function toWorld(lx, ly, out){
+    const va = video.videoWidth / video.videoHeight, sa = innerWidth / innerHeight;
+    let u = 1 - lx, v = ly;
+    if (va > sa) { const rx = sa / va; u = (u - (1 - rx) / 2) / rx; }
+    else { const ry = va / sa; v = (v - (1 - ry) / 2) / ry; }
+    return out.set((u - 0.5) * viewW, (0.5 - v) * viewH, 0);
+  }
+  function classify(lm){
+    const W = lm[0], d = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+    const ext = (t, p) => d(lm[t], W) > d(lm[p], W) * 1.12;
+    const idx = ext(8, 6), mid = ext(12, 10), ring = ext(16, 14), pink = ext(20, 18);
+    const n = idx + mid + ring + pink;
+    if (n >= 3) return 'open';
+    if (n === 0) return 'fist';
+    if (idx && !ring && !pink) return 'point';
+    return null;
+  }
+
+  let lastDet = 0, lastVT = -1, t = 0;
+  function detect(now){
+    if (video.readyState < 2 || video.currentTime === lastVT) return;
+    lastVT = video.currentTime;
+    const res = landmarker.detectForVideo(video, now);
+    const dtDet = Math.min((now - lastDet) / 1000, 0.2); lastDet = now;
+    const found = (res.landmarks || []).map(lm => {
+      const c = new THREE.Vector3();
+      for (const k of [0, 5, 9, 13, 17]) c.add(toWorld(lm[k].x, lm[k].y, tmpA));
+      c.multiplyScalar(0.2);
+      return { lm, c };
+    }).sort((a, b) => a.c.x - b.c.x);
+
+    // keep hand slots stable: if only one hand, put it in whichever slot is nearer
+    let slots = [null, null];
+    if (found.length === 2) slots = found;
+    else if (found.length === 1) {
+      const f = found[0];
+      const d0 = hands[0].present ? hands[0].pos.distanceTo(f.c) : Infinity;
+      const d1 = hands[1].present ? hands[1].pos.distanceTo(f.c) : Infinity;
+      slots[d1 < d0 ? 1 : 0] = f;
+    }
+    slots.forEach((f, hi) => {
+      const h = hands[hi];
+      if (!f) { if (t - h.lastSeen > 0.35) h.present = false; return; }
+      h.lastSeen = t;
+      h.raw.copy(f.c);
+      if (!h.present || !h.init) { h.pos.copy(h.raw); h.rawPrev.copy(h.raw); h.vel.set(0, 0, 0); h.init = true; }
+      if (dtDet > 0.005 && h.present) {
+        tmpB.copy(h.raw).sub(h.rawPrev).divideScalar(dtDet);
+        h.vel.lerp(tmpB, 0.5);
+      }
+      h.rawPrev.copy(h.raw);
+      h.present = true;
+      h.pos.lerp(h.raw, 0.55);
+      toWorld(f.lm[8].x, f.lm[8].y, tmpA); h.tip.lerp(tmpA, 0.6);
+      toWorld(f.lm[5].x, f.lm[5].y, tmpB);
+      tmpA.sub(tmpB); if (tmpA.lengthSq() > 1e-6) h.dir.lerp(tmpA.normalize(), 0.35).normalize();
+
+      const g = classify(f.lm);
+      if (g) {
+        if (g === h.cand) h.candN++; else { h.cand = g; h.candN = 1; }
+        if (h.candN >= 3 && g !== h.gesture) {
+          const prev = h.gesture; h.gesture = g;
+          if (prev === 'fist' && g === 'open') burst(hi);
+        }
+      }
+      // fast swipe -> launch
+      if (h.vel.length() > R * 2.4 && t - h.lastFlick > 0.9 && h.gesture !== 'fist') launch(hi);
+    });
+  }
+
+  function handFor(i){
+    const p0 = hands[0].present, p1 = hands[1].present;
+    if (p0 && p1) return i & 1;
+    return p0 ? 0 : p1 ? 1 : -1;
+  }
+  function launch(hi){
+    const h = hands[hi]; h.lastFlick = t;
+    const vx = h.vel.x * 1.5, vy = h.vel.y * 1.5, sp = R * 0.5;
+    for (let i = 0; i < N; i++) if (handFor(i) === hi) {
+      vel[i*3] += vx + (Math.random() - 0.5) * sp; vel[i*3+1] += vy + (Math.random() - 0.5) * sp; vel[i*3+2] += (Math.random() - 0.5) * sp;
+      free[i] = 0.7 + Math.random() * 0.7;
+    }
+    flash('💨 LAUNCH');
+  }
+  function burst(hi){
+    const h = hands[hi];
+    for (let i = 0; i < N; i++) if (handFor(i) === hi) {
+      let dx = pos[i*3] - h.pos.x, dy = pos[i*3+1] - h.pos.y, dz = pos[i*3+2];
+      const l = Math.hypot(dx, dy, dz) || 1, s = R * (1.6 + Math.random() * 1.4);
+      vel[i*3] = dx / l * s; vel[i*3+1] = dy / l * s; vel[i*3+2] = dz / l * s;
+      free[i] = 0.35 + Math.random() * 0.4;
+    }
+    flash('💥 BURST');
+  }
+  let flashUntil = 0, flashText = '';
+  function flash(txt){ flashText = txt; flashUntil = t + 0.8; }
+
+  // ---------- simulation ----------
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), qr = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
+  const vD = new THREE.Vector3(), vP = new THREE.Vector3(), vS = new THREE.Vector3();
+  function step(dt){
+    const S = R * (N > 7000 ? 0.045 : N > 4000 ? 0.052 : 0.062);
+    vS.set(S, S, S);
+    for (let i = 0; i < N; i++) {
+      const i3 = i * 3;
+      let px = pos[i3], py = pos[i3+1], pz = pos[i3+2];
+      let vx = vel[i3], vy = vel[i3+1], vz = vel[i3+2];
+      if (free[i] > 0) {
+        free[i] -= dt;
+        const damp = 1 - 0.5 * dt; vx *= damp; vy *= damp; vz *= damp;
+      } else {
+        const hi = handFor(i);
+        let tx, ty, tz, k = K[i];
+        const h = hi >= 0 ? hands[hi] : null;
+        const g = h ? h.gesture : 'idle';
+        if (!h) {
+          const a = phase[i] + t * spd[i] * 0.22 / (0.4 + orbitR[i]);
+          const r = (0.12 + orbitR[i] * 0.42) * Math.max(viewW, viewH) * 0.55;
+          tx = Math.cos(a) * r; ty = Math.sin(a) * r * 0.45 + Math.sin(t * 0.6 + phase[i]) * R * 0.02; tz = Math.sin(a) * r * 0.35 - 1;
+          k *= 0.5;
+        } else if (g === 'fist') {
+          const rr = R * (0.13 + 0.07 * orbitR[i]);
+          const a = t * 3.5 * (i & 1 ? 1 : -1) * 0.6 + t * 2.2, ca = Math.cos(a), sa = Math.sin(a);
+          const sx = sph[i3], sy = sph[i3+1], sz = sph[i3+2];
+          const x1 = sx * ca + sz * sa, z1 = -sx * sa + sz * ca;
+          const b = t * 1.3, cb = Math.cos(b), sb = Math.sin(b);
+          const y2 = sy * cb - z1 * sb, z2 = sy * sb + z1 * cb;
+          tx = h.pos.x + x1 * rr; ty = h.pos.y + y2 * rr; tz = z2 * rr;
+          k *= 2.2;
+        } else if (g === 'point') {
+          const L = R * 1.5;
+          let s = (t * 0.55 + sOff[i]) % 1;
+          if (s < lastS[i]) { // respawn at fingertip
+            px = h.tip.x + (Math.random() - 0.5) * R * 0.03; py = h.tip.y + (Math.random() - 0.5) * R * 0.03; pz = 0;
+            vx = h.dir.x * L * 0.6; vy = h.dir.y * L * 0.6; vz = 0;
+          }
+          lastS[i] = s;
+          const dist = s * L, spread = R * (0.015 + s * 0.11);
+          const ang = phase[i] + t * 5 + s * 9;
+          const qx = -h.dir.y, qy = h.dir.x;
+          tx = h.tip.x + h.dir.x * dist + qx * Math.cos(ang) * spread;
+          ty = h.tip.y + h.dir.y * dist + qy * Math.cos(ang) * spread;
+          tz = Math.sin(ang) * spread;
+          k *= 2.5;
+        } else { // open palm: tilted orbital rings
+          const r = R * (0.1 + orbitR[i] * 0.3);
+          const a = phase[i] + t * spd[i] * 1.6 / (0.35 + orbitR[i]);
+          const lx = Math.cos(a) * r, ly = Math.sin(a) * r;
+          const ct = Math.cos(tilt[i]), st = Math.sin(tilt[i]);
+          tx = h.pos.x + lx; ty = h.pos.y + ly * ct; tz = ly * st;
+          k *= 1.2;
+        }
+        if (g !== 'point') lastS[i] = 0;
+        const c = 2 * Math.sqrt(k) * 0.55;
+        vx += ((tx - px) * k - vx * c) * dt;
+        vy += ((ty - py) * k - vy * c) * dt;
+        vz += ((tz - pz) * k - vz * c) * dt;
+      }
+      px += vx * dt; py += vy * dt; pz += vz * dt;
+      pos[i3] = px; pos[i3+1] = py; pos[i3+2] = pz;
+      vel[i3] = vx; vel[i3+1] = vy; vel[i3+2] = vz;
+
+      // point along motion
+      const sp = Math.hypot(vx, vy, vz);
+      let dx = dir[i3], dy = dir[i3+1], dz = dir[i3+2];
+      if (sp > R * 0.02) {
+        const f = Math.min(1, dt * 14);
+        dx += (vx / sp - dx) * f; dy += (vy / sp - dy) * f; dz += (vz / sp - dz) * f;
+        const l = Math.hypot(dx, dy, dz) || 1; dx /= l; dy /= l; dz /= l;
+        dir[i3] = dx; dir[i3+1] = dy; dir[i3+2] = dz;
+      }
+      vD.set(dx, dy, dz);
+      q.setFromUnitVectors(up, vD);
+      qr.setFromAxisAngle(up, roll[i] + t * rollSpd[i]);
+      q.multiply(qr);
+      vP.set(px, py, pz);
+      m4.compose(vP, q, vS);
+      mesh.setMatrixAt(i, m4);
+    }
+    mesh.instanceMatrix.needsUpdate = true;
+  }
+
+  // ---------- HUD ----------
+  const NAMES = { open: '✋ ORBIT', point: '☝️ STREAM', fist: '✊ SHIELD' };
+  function hud(){
+    let txt;
+    if (t < flashUntil) txt = flashText;
+    else {
+      const act = hands.filter(h => h.present).map(h => NAMES[h.gesture] || '');
+      txt = act.length ? act.join('  ') : 'Raise your hand';
+    }
+    if ($('mode').textContent !== txt) $('mode').textContent = txt;
+  }
+
+  // ---------- controls ----------
+  $('bThemes').onclick = () => { THEME = themeOrder[(themeOrder.indexOf(THEME) + 1) % themeOrder.length]; applyTheme(); };
+  $('bCam').onclick = () => { showCam = !showCam; scene.background = showCam ? camTex : null; };
+  let uiHidden = false;
+  const toggleUI = () => { uiHidden = !uiHidden; $('hud').classList.toggle('hidden', uiHidden); $('ctrl').classList.toggle('hidden', uiHidden); };
+  $('bHide').onclick = e => { e.stopPropagation(); toggleUI(); };
+  renderer.domElement.addEventListener('dblclick', () => { if (uiHidden) toggleUI(); });
+  let lastTap = 0;
+  renderer.domElement.addEventListener('touchend', () => { const n = performance.now(); if (n - lastTap < 300 && uiHidden) toggleUI(); lastTap = n; });
+  addEventListener('keydown', e => { if (e.key === 'h') toggleUI(); if (e.key === 'c') $('bThemes').click(); });
+
+  addEventListener('resize', () => {
+    renderer.setSize(innerWidth, innerHeight);
+    composer.setSize(innerWidth, innerHeight);
+    bloom.resolution.set(innerWidth / 2, innerHeight / 2);
+    fitView();
+  });
+
+  // ---------- loop ----------
+  let last = performance.now();
+  function frame(now){
+    requestAnimationFrame(frame);
+    const dt = Math.min((now - last) / 1000, 1 / 30); last = now; t += dt;
+    try { detect(now); } catch (e) { console.warn(e); }
+    step(dt);
+    hud();
+    composer.render();
+  }
+  requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
