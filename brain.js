@@ -69,7 +69,7 @@ const send=(id,extra)=>{const c=base.px.slice();base.fresh=0;if(!extra.quick)mas
 async function dream(){const{w,h,px,guess}=base,im=new Float32Array(3*B*B),m=new Float32Array(B*B),n=new Float32Array(B*B);for(let y=0;y<h;y+=2){const b=y*B/h|0;for(let x=0;x<w;x+=2){const i=b*B+(x*B/w|0),s=(y*w+x)*4;n[i]++;for(let k=0;k<3;k++)im[k*B*B+i]+=px[s+k]}}for(let i=0;i<m.length;i++){m[i]=guess[i]>.02?1:0;for(let k=0;k<3;k++)im[k*B*B+i]/=255*Math.max(1,n[i])}
  const d=(await net.run({image:new ort.Tensor('float32',im,[1,3,B,B]),mask:new ort.Tensor('float32',m,[1,1,B,B])})).out.data,sf=smooth(m,4);
  for(let y=0;y<h;y++){const cy=cl((y+.5)*B/h-.5,0,B-1.001),yi=cy|0,fy=cy-yi;for(let x=0;x<w;x++){const cx=cl((x+.5)*B/w-.5,0,B-1.001),xi=cx|0,fx=cx-xi,j=yi*B+xi,a00=(1-fx)*(1-fy),a10=fx*(1-fy),a01=(1-fx)*fy,a11=fx*fy,a=cl((sf[j]*a00+sf[j+1]*a10+sf[j+B]*a01+sf[j+B+1]*a11)*2-.9,0,1);if(a<=0)continue;const i=(y*w+x)*4;for(let k=0;k<3;k++){const q=k*B*B+j;px[i+k]=px[i+k]*(1-a)+255*(d[q]*a00+d[q+1]*a10+d[q+B]*a01+d[q+B+1]*a11)*a}}}}
-function remember(k){let m=mem.findIndex(o=>{let a=0,b=0;for(let i=0;i<B*B;i+=3){if(o.man[i]||k.man[i])b++;if(o.man[i]&&k.man[i])a++}return a/Math.max(1,b)>.94});if(m>=0)mem.splice(m,1);mem.push(k);if(mem.length>7)mem.shift();mem=mem.filter(o=>k.t-o.t<25000)}
+function remember(k){let m=mem.findIndex(o=>{let a=0,b=0;for(let i=0;i<B*B;i+=3){if(o.man[i]||k.man[i])b++;if(o.man[i]&&k.man[i])a++}return a/Math.max(1,b)>.94});if(m>=0)mem.splice(m,1);mem.push(k);while(mem.length>(k.w*k.h>1.5e6?5:7))mem.shift();mem=mem.filter(o=>k.t-o.t<25000)}
 let line=Promise.resolve();
 onmessage=e=>{const d=e.data;line=line.then(async()=>{try{
  if(d.forget){mem=[];base=master=null;return}
