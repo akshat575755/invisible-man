@@ -25,20 +25,28 @@ button:focus-visible{outline:3px solid var(--c);outline-offset:2px}
 #row{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px}#row>div:last-child{display:flex;flex-direction:column;align-items:flex-end;gap:8px}
 #go{width:92px;height:92px;padding:0;border-radius:50%;background:var(--c);color:#fff;border:5px solid #fffaf0;font-size:18px;line-height:1.1}
 #rec[aria-pressed=true]{background:#c4152b;color:#fff}#keep{background:#1f7a52;color:#fff}
+#scan{position:fixed;left:50%;top:calc(76px + env(safe-area-inset-top,0px));transform:translateX(-50%);width:min(360px,calc(100% - 24px));display:flex;align-items:center;gap:14px;padding:12px 18px 12px 12px;border-radius:26px;background:#1f2a2cf2;color:#fffaf0;pointer-events:none}
+#scan div{flex:1}#scan strong{display:block;font-size:21px;line-height:1.15;font-weight:500}#scan span{display:block;margin-top:3px;font-size:16px;line-height:1.25}
+#ring{flex:none;width:76px;height:76px}#ring circle{fill:none;stroke-width:7}#ring .a{stroke:#fffaf03d}#ring .b{stroke:#ff8a5c;stroke-linecap:round;transform:rotate(-90deg);transform-origin:50% 50%;stroke-dasharray:195}#ring text{fill:#fffaf0;font:500 29px Outfit,system-ui,sans-serif;text-anchor:middle}
+#scan.bad{background:#b3261ef2}#scan.bad .b{stroke:#fff}
+#hear{width:max-content;max-width:100%;margin:0 auto 12px;padding:10px 20px 10px 14px;border-radius:26px;background:#1f2a2cf2;color:#fffaf0;font-size:19px;line-height:1.2;font-weight:500;display:flex;align-items:center;gap:12px}
+#hear i{flex:none;width:16px;height:16px;margin:8px;border-radius:50%;background:#ff8a5c;box-shadow:0 0 0 calc(var(--lv,0)*12px) #ff8a5c59}
 body.live #intro,body:not(.live) #top,body:not(.live) #bar{display:none}
 [hidden]{display:none!important}
 </style></head><body>
 <canvas id="c" aria-label="A person in a sunny room who can turn invisible"></canvas>
 <p id="say" role="status"></p>
+<div id="scan" hidden><svg id="ring" viewBox="0 0 76 76" aria-hidden="true"><circle class="a" cx="38" cy="38" r="31"/><circle class="b" cx="38" cy="38" r="31"/><text x="38" y="48"></text></svg><div><strong role="status"></strong><span></span></div></div>
 <div id="top"><button id="shut">Close</button><button id="turn" hidden>Flip</button><button id="snd" aria-pressed="false">Sound</button><button id="redo" hidden>Scan again</button></div>
 <div id="bar">
+<div id="hear" role="status" hidden><i></i><span></span></div>
 <div id="looks"><button class="m" aria-pressed="true">Glass</button><button class="m" aria-pressed="false">Outline</button><button class="m" aria-pressed="false">Gone</button></div>
 <div id="row"><div><button id="soon" hidden>In 5 sec</button></div><button id="go">Vanish</button><div><button id="keep" hidden>Save</button><button id="rec" aria-pressed="false" hidden>Record</button></div></div>
 </div>
-<div id="intro"><h1>Turn invisible</h1><p>Stand your phone against something. It looks at the empty room first, then you walk in and snap your fingers. <a href="dust/">Or turn to dust</a> · <a href="jarvis/">Meet Jarvis</a> · <a href="swords/">Summon 10,000 swords</a> · <a href="butterflies/">Glitter butterflies</a></p><button id="cam" aria-pressed="false">Open my camera</button></div>
+<div id="intro"><h1>Turn invisible</h1><p>It records your room while you hold the phone still, then you snap your fingers to vanish and snap again to come back. The first time it downloads about 55 MB, so use Wi-Fi. <a href="dust/">Or turn to dust</a> · <a href="jarvis/">Meet Jarvis</a> · <a href="swords/">Summon 10,000 swords</a> · <a href="butterflies/">Glitter butterflies</a></p><button id="cam" aria-pressed="false">Open my camera</button></div>
 <video id="v" playsinline webkit-playsinline muted autoplay></video>
 <script id="fs" type="x">precision highp float;
-uniform vec2 res,fit,px;uniform float T,L,style,old,mixw,move,cam,ready;uniform sampler2D frame,plate,mask,soft;
+uniform vec2 res,fit,px;uniform vec3 gain;uniform float whole,learnv,T,L,style,old,mixw,move,cam,ready;uniform sampler2D frame,plate,mask,soft;
 float h2(vec2 p){p=fract(p*vec2(123.34,345.45));p+=dot(p,p+34.345);return fract(p.x*p.y);}
 float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}
 float lum(vec2 u){return dot(texture2D(frame,u).rgb,vec3(.3,.59,.11));}
@@ -51,17 +59,18 @@ vec3 hide(float st,vec2 u,vec3 clean,float m,vec2 g,float s){
  vec2 d=vec2(lum(u+vec2(px.x*4.,0))-lum(u-vec2(px.x*4.,0)),lum(u+vec2(0,px.y*4.))-lum(u-vec2(0,px.y*4.)));d=clamp(d,-.3,.3);
  float w=ns(u*vec2(13.,18.)+vec2(0.,-T*1.6));vec2 wv=vec2(cos(w*12.),sin(w*12.))*(.0025+move*.016);
  vec2 n=g*.07+d*.022+wv;vec2 a=vec2(res.y/res.x,1.);
- vec3 c=vec3(texture2D(plate,u-n*a*.97).r,texture2D(plate,u-n*a).g,texture2D(plate,u-n*a*1.035).b);
+ vec3 c=vec3(texture2D(plate,u-n*a*.97).r,texture2D(plate,u-n*a).g,texture2D(plate,u-n*a*1.035).b)*gain;
  float li=dot(normalize(vec3(g*1.5+d*.8,.55)),normalize(vec3(-.5,-.7,.5)));
  c*=.93+.1*li;c+=vec3(.9,1.,1.)*(pow(max(li,0.),18.)*.55+rim*rim*.2);c-=.13*rim*(1.-max(li,0.));
  return mix(clean,c,smoothstep(.15,.5,m));}
 void main(){vec2 s=vec2(gl_FragCoord.x,res.y-gl_FragCoord.y)/res,u=(s-.5)*fit+.5;if(cam>.5)u.x=1.-u.x;
  vec3 f=texture2D(frame,u).rgb,c=f;
+ if(learnv>.5){float w=1.-smoothstep(.5,1.,texture2D(plate,u).a);float st=.5+.5*sin((s.x*res.x+s.y*res.y)*.05-T*4.);c=mix(c,vec3(1.,.55,.2),w*(.26+.12*st));}
  if(ready>.5){float m=smoothstep(.1,.5,body(u));
-  float wide=max(m,smoothstep(.06,.25,S(u)));
+  float wide=cam>-.5&&whole>.5?1.:max(m,smoothstep(.06,.25,S(u)));
   float n=(ns(s*vec2(res.x/res.y,1.)*14.+T*.4)-.5)*.1+(ns(s*vec2(res.x/res.y,1.)*45.)-.5)*.035;
   float k=smoothstep(-.006,.006,s.y+n-L);
-  if(wide>0.&&k>0.){vec3 pl=texture2D(plate,u).rgb,clean=mix(f,pl,wide);vec2 o=px*9.;vec2 g=vec2(S(u+vec2(o.x,0))-S(u-vec2(o.x,0)),S(u+vec2(0,o.y))-S(u-vec2(0,o.y)))*2.2;float so=S(u);
+  if(wide>0.&&k>0.){vec3 pl=texture2D(plate,u).rgb*gain+whole*(h2(floor(u*vec2(640.,400.))+fract(T*7.3)*91.)-.5)*.022,clean=mix(f,pl,wide);vec2 o=px*9.;vec2 g=vec2(S(u+vec2(o.x,0))-S(u-vec2(o.x,0)),S(u+vec2(0,o.y))-S(u-vec2(0,o.y)))*2.2;float so=S(u);
    vec3 a=hide(style,u,clean,m,g,so);if(mixw<1.)a=mix(hide(old,u,clean,m,g,so),a,smoothstep(0.,1.,mixw));c=mix(c,a,k);}
   float e=abs(s.y+n-L);c+=m*(vec3(1.,.97,.85)*exp(-e*170.)*.9+vec3(.3,.9,1.)*exp(-e*60.)*.4);}
  gl_FragColor=vec4(c,1.);}
@@ -69,7 +78,7 @@ void main(){vec2 s=vec2(gl_FragCoord.x,res.y-gl_FragCoord.y)/res,u=(s-.5)*fit+.5
 <script>{
 const $=i=>document.getElementById(i),cv=$('c'),v=$('v'),say=t=>$('say').textContent=t,press=(id,on)=>$(id).setAttribute('aria-pressed',on),R=Math.random,TAU=6.2832,cl=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches,gl=cv.getContext('webgl',{alpha:false,antialias:false}),mkc=()=>document.createElement('canvas');
-if(!gl)say('This browser cannot draw the effect. Open the link in Safari.');let W,H,D,T=0,q=1,camOn=false;const room=mkc(),man=mkc(),shot=mkc(),mk=mkc(),tiny=mkc(),tx=tiny.getContext('2d',{willReadFrequently:true});tiny.width=64;tiny.height=40;
+if(!gl)say('This browser cannot draw the effect. Open the link in Safari.');let W,H,D,T=0,q=1,camOn=false,dirty=true,gain=[1,1,1];const room=mkc(),man=mkc(),shot=mkc(),mk=mkc(),tiny=mkc(),tx=tiny.getContext('2d',{willReadFrequently:true});tiny.width=64;tiny.height=40;
 
 // ---- a sunny room, full of patterns so you can see the light bend
 function paint(){const w=room.width,h=room.height,x=room.getContext('2d'),u=Math.min(w,h*.62)/100,fy=h*.74,cx=w/2;let d=x.createLinearGradient(0,0,w,fy);d.addColorStop(0,'#f2d9a6');d.addColorStop(1,'#e3bd86');x.fillStyle=d;x.fillRect(0,0,w,fy);
@@ -101,29 +110,39 @@ function person(){const w=man.width,h=man.height,x=man.getContext('2d'),u=Math.m
 
 // ---- graphics card
 const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);if(!gl.getShaderParameter(o,35713))console.error(gl.getShaderInfoLog(o));return o},VS='attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}',prog=(a,b,names)=>{const p=gl.createProgram();gl.attachShader(p,sh(35633,a));gl.attachShader(p,sh(35632,b));['a','c','k'].forEach((n,i)=>gl.bindAttribLocation(p,i,n));gl.linkProgram(p);const u={p};for(const n of names.split(' '))u[n]=gl.getUniformLocation(p,n);return u};
-const main=prog(VS,$('fs').textContent,'res fit px T L style old mixw move cam ready frame plate mask soft');
+const main=prog(VS,$('fs').textContent,'whole learnv gain res fit px T L style old mixw move cam ready frame plate mask soft');
 const blur=prog(VS,'precision mediump float;uniform sampler2D t;uniform vec2 r,d;void main(){vec2 u=gl_FragCoord.xy/r;float s=0.,w=0.;for(int i=-7;i<=7;i++){float f=float(i),g=exp(-f*f/22.);s+=texture2D(t,u+d*f).a*g;w+=g;}gl_FragColor=vec4(s/w);}','t r d');
-const learn=prog(VS,'precision mediump float;uniform sampler2D f,was,s;uniform vec2 r;uniform float k;void main(){vec2 u=gl_FragCoord.xy/r;float b=k>.9?1.:k*(1.-smoothstep(.0,.04,texture2D(s,u).a));gl_FragColor=vec4(mix(texture2D(was,u).rgb,texture2D(f,u).rgb,b),1.);}','f was s r k');
+const learn=prog(VS,'precision mediump float;uniform sampler2D f,was,s;uniform vec2 r;uniform vec3 gain;uniform float k;void main(){vec2 u=gl_FragCoord.xy/r;vec4 w=texture2D(was,u);vec3 n=texture2D(f,u).rgb/gain;if(k>.9){gl_FragColor=vec4(n,1.);return;}vec2 o=vec2(5./256.,5./160.);float near=max(texture2D(s,u).a,max(max(texture2D(s,u+vec2(o.x,0.)).a,texture2D(s,u-vec2(o.x,0.)).a),max(texture2D(s,u+vec2(0.,o.y)).a,texture2D(s,u-vec2(0.,o.y)).a)));float free=1.-smoothstep(.0,.04,near);if(w.a>.95){float up=dot(n-w.rgb,vec3(.3,.59,.11));gl_FragColor=vec4(mix(w.rgb,n,k*free*(up>.012?1.4:.2)),1.);return;}if(free<.5){gl_FragColor=vec4(w.rgb,0.);return;}gl_FragColor=vec4(w.a<.5?w.rgb:w.a<.7?n:mix(w.rgb,n,.5),w.a+.2);}','f was s r k gain');
+const copy=prog(VS,'precision mediump float;uniform sampler2D t;uniform vec2 r;void main(){gl_FragColor=texture2D(t,gl_FragCoord.xy/r);}','t r'),patch=prog(VS,'precision mediump float;uniform sampler2D was,fill;uniform vec2 r;void main(){vec2 u=gl_FragCoord.xy/r;vec4 w=texture2D(was,u);gl_FragColor=vec4(mix(texture2D(fill,u).rgb,w.rgb,smoothstep(.6,1.,w.a)),w.a>.95?1.:0.);}','was fill r');
 const sp=prog('attribute vec2 a;attribute vec2 c;attribute vec4 k;uniform vec2 r;varying vec2 u;varying vec4 z;void main(){u=c;z=k;gl_Position=vec4(a.x/r.x*2.-1.,1.-a.y/r.y*2.,0.,1.);}','precision mediump float;varying vec2 u;varying vec4 z;void main(){float d=max(0.,1.-length(u));gl_FragColor=vec4(z.rgb*d*d*z.a,1.);}','r');
 const tex=(w,h)=>{const t=gl.createTexture();gl.bindTexture(3553,t);for(const[a,b]of[[10241,9729],[10240,9729],[10242,33071],[10243,33071]])gl.texParameteri(3553,a,b);if(w)gl.texImage2D(3553,0,6408,w,h,0,6408,5121,null);return t},put=(t,s)=>{gl.bindTexture(3553,t);gl.texImage2D(3553,0,6408,6408,5121,s)},fbo=(w,h)=>{const t=tex(w,h),f=gl.createFramebuffer();gl.bindFramebuffer(36160,f);gl.framebufferTexture2D(36160,36064,3553,t,0);gl.bindFramebuffer(36160,null);return{t,f,w,h}};
-const tf=tex(),tr=tex(),tm=tex(),s1=fbo(256,160),s2=fbo(256,160);let pl=[],pi=0,ready=false;
+const tf=tex(),tr=tex(),tm=tex(),s1=fbo(256,160),s2=fbo(256,160),s3=fbo(128,80),tp=tex();let pl=[],pi=0,ready=false;
 const tri=gl.createBuffer(),qb=gl.createBuffer(),buf=new Float32Array(700*48);gl.bindBuffer(34962,tri);gl.bufferData(34962,new Float32Array([-1,-1,3,-1,-1,3]),35044);
 const use=(p,ts)=>{gl.useProgram(p.p);ts.forEach(([n,t],i)=>{gl.activeTexture(33984+i);gl.bindTexture(3553,t);gl.uniform1i(p[n],i)});gl.activeTexture(33984)},full=()=>{gl.bindBuffer(34962,tri);gl.enableVertexAttribArray(0);gl.disableVertexAttribArray(1);gl.disableVertexAttribArray(2);gl.vertexAttribPointer(0,2,5126,false,0,0);gl.drawArrays(4,0,3)};
 function soften(){gl.disable(3042);for(const[src,dst,d]of[[tm,s1,[1.6/256,0]],[s1.t,s2,[0,1.6/160]]]){gl.bindFramebuffer(36160,dst.f);gl.viewport(0,0,256,160);use(blur,[['t',src]]);gl.uniform2f(blur.r,256,160);gl.uniform2f(blur.d,...d);full()}gl.bindFramebuffer(36160,null)}
-function study(k){const a=pl[pi],b=pl[1-pi];gl.disable(3042);gl.bindFramebuffer(36160,b.f);gl.viewport(0,0,b.w,b.h);use(learn,[['f',tf],['was',a.t],['s',s2.t]]);gl.uniform2f(learn.r,b.w,b.h);gl.uniform1f(learn.k,k);full();gl.bindFramebuffer(36160,null);pi=1-pi}
-function size(){W=innerWidth;H=innerHeight;D=Math.min(devicePixelRatio||1,W>900?1.25:2)*q;cv.width=W*D|0;cv.height=H*D|0;for(const c of[room,man,shot]){c.width=cv.width;c.height=cv.height}mk.width=256;mk.height=160;paint();put(tr,room)}
+function study(k){const a=pl[pi],b=pl[1-pi];gl.disable(3042);gl.bindFramebuffer(36160,b.f);gl.viewport(0,0,b.w,b.h);use(learn,[['f',tf],['was',a.t],['s',s2.t]]);gl.uniform2f(learn.r,b.w,b.h);gl.uniform1f(learn.k,k);gl.uniform3f(learn.gain,...gain);full();gl.bindFramebuffer(36160,null);pi=1-pi}
+function wipe(){for(const f of pl){gl.bindFramebuffer(36160,f.f);gl.clearColor(0,0,0,0);gl.clear(16384)}gl.bindFramebuffer(36160,null)}
+// paint in whatever was never seen, from the wall around it
+function guess(){gl.disable(3042);gl.bindFramebuffer(36160,s3.f);gl.viewport(0,0,128,80);use(copy,[['t',pl[pi].t]]);gl.uniform2f(copy.r,128,80);full();const d=new Uint8Array(40960);gl.readPixels(0,0,128,80,6408,5121,d);
+ const N=10240,c=new Float32Array(N*3),st=new Uint8Array(N);let q=[];for(let i=0;i<N;i++)if(d[i*4+3]>250){st[i]=1;q.push(i);for(let k=0;k<3;k++)c[i*3+k]=d[i*4+k]}if(!q.length)return;
+ const near=(i,f)=>{const x=i%128,y=i>>7;if(x)f(i-1);if(x<127)f(i+1);if(y)f(i-128);if(y<79)f(i+128)},hole=[];
+ while(q.length){const nx=new Set;for(const i of q)near(i,a=>{if(!st[a])nx.add(a)});q=[...nx];for(const i of q){let n=0,z=[0,0,0];near(i,a=>{if(st[a]){n++;for(let k=0;k<3;k++)z[k]+=c[a*3+k]}});for(let k=0;k<3;k++)c[i*3+k]=z[k]/n}for(const i of q){st[i]=2;hole.push(i)}}
+ for(let t=0;t<120;t++)for(const i of hole){let n=0,z=[0,0,0];near(i,a=>{n++;for(let k=0;k<3;k++)z[k]+=c[a*3+k]});for(let k=0;k<3;k++)c[i*3+k]=z[k]/n}
+ for(let i=0;i<N;i++){for(let k=0;k<3;k++)d[i*4+k]=c[i*3+k];d[i*4+3]=255}gl.bindTexture(3553,tp);gl.texImage2D(3553,0,6408,128,80,0,6408,5121,d);
+ const a=pl[pi],b=pl[1-pi];gl.bindFramebuffer(36160,b.f);gl.viewport(0,0,b.w,b.h);use(patch,[['was',a.t],['fill',tp]]);gl.uniform2f(patch.r,b.w,b.h);full();gl.bindFramebuffer(36160,null);pi=1-pi}
+function size(){W=innerWidth;H=innerHeight;D=Math.min(devicePixelRatio||1,W>900?1.25:2);if(camOn&&v.videoWidth)D=Math.min(D,1.25/Math.max(W/v.videoWidth,H/v.videoHeight));D*=q;dirty=true;cv.width=W*D|0;cv.height=H*D|0;if(camOn)return;for(const c of[room,man,shot]){c.width=cv.width;c.height=cv.height}mk.width=256;mk.height=160;paint();put(tr,room)}
 
 // ---- how much is hidden: everything below the line L is invisible (0 is the top)
 let L=1.25,to=1.25,drag=false,style=0,old=0,mixw=1,move=0,grid=new Float32Array(64*40),cover=0,bits=[];
 const hidden=()=>to<-.1,label=()=>$('go').textContent=hidden()?'Come back':'Vanish';
 function vanish(b){to=b?-.25:1.25;label();chime(b)}
-const flip=()=>{demo=-1;if(camOn&&!ready)return;vanish(!hidden())};$('go').onclick=()=>{first();flip()};
+const flip=()=>{demo=-1;if(!camOn)return vanish(!hidden());if(hidden())return vanish(false);if(kind==='real'&&ready)return vanish(true);if(brainBad){if(ready)vanish(true);return}want=true;if(ph==='sway')settle()};$('go').onclick=()=>{first();flip()};
 let used=false,down=null,demo=0;const first=()=>{if(!used){used=true;if(!on)setSound(true);if(!camOn)say('')}};
 cv.onpointerdown=e=>{first();demo=-1;down=[e.clientX,e.clientY];drag=false;try{cv.setPointerCapture(e.pointerId)}catch{}};
 cv.onpointermove=e=>{if(!down)return;if(!drag&&Math.abs(e.clientY-down[1])>12)drag=true;if(drag){to=cl(e.clientY/H,0,1);label()}};
 cv.onpointerup=()=>{if(down&&!drag)flip();down=null;drag=false};cv.onpointercancel=()=>{down=null;drag=false};
 addEventListener('keydown',e=>{if(e.code==='Space'&&e.target.tagName!=='BUTTON'){e.preventDefault();first();flip()}});
-const ms=[...document.querySelectorAll('.m')],pick=i=>{if(i===style)return;old=style;style=i;mixw=0;ms.forEach((b,j)=>b.setAttribute('aria-pressed',i===j));if(to>1&&!(camOn&&!ready))vanish(true)};ms.forEach((b,i)=>b.onclick=()=>{first();demo=-1;pick(i)});
+const ms=[...document.querySelectorAll('.m')],pick=i=>{if(i===style)return;old=style;style=i;mixw=0;ms.forEach((b,j)=>b.setAttribute('aria-pressed',i===j));if(to>1){if(camOn)flip();else vanish(true)}};ms.forEach((b,i)=>b.onclick=()=>{first();demo=-1;pick(i)});
 
 // ---- sound
 let ac,out,tap,nb,on=false;function audio(){if(!ac){ac=new(window.AudioContext||webkitAudioContext)();out=ac.createDynamicsCompressor();tap=ac.createMediaStreamDestination();out.connect(ac.destination);out.connect(tap);nb=ac.createBuffer(1,ac.sampleRate,ac.sampleRate);const d=nb.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=R()*2-1}ac.resume()}
@@ -133,17 +152,65 @@ function chime(b){quiet=clock()+1.3;if(!on)return;const t=ac.currentTime,s=ac.cr
 
 // ---- the snap of your fingers: a jump out of quiet that fades within a few hundredths of a second
 let ear=null,ew=null,eb=null,floor=.004,quiet=0;const clock=()=>performance.now()/1000;
-function listen(){if(!ear)return;ear.getFloatTimeDomainData(eb);const step=ac.sampleRate*.005|0,n=eb.length/step|0,e=new Float32Array(n);let m=0;
+setInterval(()=>listen(),40);let heard=0;function listen(){if(!ear||tapNode||clock()-heard<.035)return;heard=clock();ear.getFloatTimeDomainData(eb);const step=ac.sampleRate*.005|0,n=eb.length/step|0,e=new Float32Array(n);let m=0;
  for(let i=0;i<n;i++){let p=0;for(let j=i*step;j<(i+1)*step;j++)p=Math.max(p,Math.abs(eb[j]));e[i]=p;if(p>e[m])m=i}
- const mid=e.slice().sort()[n>>1];floor+=(Math.min(mid,floor*3+.001)-floor)*.04;
+ $('hear').style.setProperty('--lv',cl(e[m]*7).toFixed(2));const mid=e.slice().sort()[n>>1];floor+=(Math.min(mid,floor*3+.001)-floor)*.04;
  if(clock()<quiet||m<4||m>n-11||e[m]<Math.max(.025,floor*5))return;
  const avg=(a,b)=>{let s=0;for(let i=a;i<b;i++)s+=e[i];return s/(b-a)};
- if(avg(Math.max(0,m-10),m-2)<e[m]*.22&&avg(m+7,m+11)<e[m]*.42){quiet=clock()+1.1;flip()}}
-function hearing(s){if(!s.getAudioTracks().length)return false;audio();const a=ac.createMediaStreamSource(s),f=ac.createBiquadFilter();f.type='highpass';f.frequency.value=1600;ear=ac.createAnalyser();ear.fftSize=8192;ear.smoothingTimeConstant=0;eb=new Float32Array(8192);a.connect(f);f.connect(ear);ew=a;return true}
+ if(avg(Math.max(0,m-10),m-2)<e[m]*.22&&avg(m+7,m+11)<e[m]*.42){quiet=clock()+1.1;if(ph==='go')flip()}}
+// the same test, fed by the audio thread, so no snap is lost while the phone is busy
+let env=[],since=0,tapNode=null;function feed(p){env.push(p);if(env.length>60)env.shift();if(++since%6===0&&env.length>30){const mid=env.slice().sort((a,b)=>a-b)[env.length>>1];floor+=(Math.min(mid,floor*3+.001)-floor)*.06}
+ const m=env.length-12,e=env[m];if(m<11||clock()<quiet||e<Math.max(.025,floor*5))return;for(let i=m-4;i<=m+4;i++)if(env[i]>e)return;const avg=(a,b)=>{let s=0;for(let i=a;i<b;i++)s+=env[i];return s/(b-a)};
+ if(avg(m-10,m-2)<e*.22&&avg(m+7,m+11)<e*.42){quiet=clock()+1.1;env=[];if(ph==='go')flip()}}
+const EAR='registerProcessor("ear",class extends AudioWorkletProcessor{constructor(){super();this.p=0;this.n=0;this.o=[]}process(i){const c=i[0][0];if(c)for(let k=0;k<c.length;k++){const a=Math.abs(c[k]);if(a>this.p)this.p=a;if(++this.n>=sampleRate*.005){this.o.push(this.p);this.p=0;this.n=0;if(this.o.length>5){this.port.postMessage(this.o);this.o=[]}}}return true}})';
+async function tapIn(from){try{if(!ac.audioWorklet)return;if(!ac.earIn){await ac.audioWorklet.addModule(URL.createObjectURL(new Blob([EAR],{type:'text/javascript'})));ac.earIn=true}const n=new AudioWorkletNode(ac,'ear',{numberOfOutputs:0});env=[];n.port.onmessage=e=>{if(tapNode!==n)return;let m=0;for(const p of e.data){if(p>m)m=p;feed(p)}$('hear').style.setProperty('--lv',cl(m*7).toFixed(2))};from.connect(n);tapNode=n}catch(e){console.warn(e)}}
+function hearing(s){if(!s.getAudioTracks().length)return false;audio();const a=ac.createMediaStreamSource(s),f=ac.createBiquadFilter();f.type='highpass';f.frequency.value=1600;ear=ac.createAnalyser();ear.fftSize=16384;ear.smoothingTimeConstant=0;eb=new Float32Array(16384);a.connect(f);f.connect(ear);tapNode=null;tapIn(f);ew=a;return true}
+
+// ---- the camera changes its brightness when you walk in, so compare the room it can still see with the saved one
+const small=mkc(),fx=small.getContext('2d',{willReadFrequently:true}),was=new Float32Array(2560*3),conf=new Uint8Array(2560);small.width=64;small.height=40;let avg=0,seenN=0,off=0,told=0,dark=false;
+function light(img){fx.drawImage(img,0,0,64,40);const a=fx.getImageData(0,0,64,40).data;let y=0;for(let i=0;i<2560;i++)y+=a[i*4+1];dark=y/2560<36;return a}
+const open=i=>{const x=i%64,y=i/64|0;for(let b=Math.max(0,y-2);b<=Math.min(39,y+2);b++)for(let a=Math.max(0,x-2);a<=Math.min(63,x+2);a++)if(grid[b*64+a]>.05)return false;return true};
+function match(a){const f=[0,0,0],p=[0,0,0],free=[];for(let i=0;i<2560;i++){if(conf[i]<5||!open(i))continue;let ok=true;for(let k=0;k<3;k++)if(a[i*4+k]>247||was[i*3+k]>247)ok=false;if(!ok)continue;free.push(i);for(let k=0;k<3;k++){f[k]+=a[i*4+k];p[k]+=was[i*3+k]}}
+ if(free.length<200)return;for(let k=0;k<3;k++)gain[k]+=(cl(f[k]/Math.max(1,p[k]),.5,2)-gain[k])*.4;
+ let e=0;for(const i of free)e+=Math.abs(a[i*4+1]-was[i*3+1]*gain[1]);off=e/free.length>17?off+1:0;
+ }
+function keep(a,k){for(let i=0;i<2560;i++){const all=k>.9,free=all||open(i);if(all)conf[i]=5;else if(conf[i]<5){if(!free){conf[i]=0;continue}if(++conf[i]<4)continue}else if(!free)continue;const w=all||conf[i]===4?1:k*(a[i*4+1]/gain[1]>was[i*3+1]+3?1.4:.2);for(let c=0;c<3;c++)was[i*3+c]+=(a[i*4+c]/gain[c]-was[i*3+c])*w}}
+
+// ---- a small AI model redraws the wall behind the person from one picture, so nobody has to leave or hold still for a scan
+let brain=null,brainOk=false,brainBad='',pct=0,job=0,painting=false,want=false,kind='',calmN=0,staleN=0,shotA=null,lastA=null;
+const cap=mkc(),in256=mkc(),B=256;in256.width=in256.height=B;
+function wake(){if(brain||brainBad)return;try{brain=new Worker('brain.js?v=8')}catch(e){brainBad=String(e);return}brain.onerror=e=>{brainBad=String(e.message||'worker');want=painting=false};brain.onmessage=({data:d})=>{if(d.settled){if(ph==='fit')go()}else if(d.ack)busy=Math.max(0,busy-1);else if(d.dbg)(window.DBG=window.DBG||[]).push(d.dbg);else if(d.progress!==undefined)pct=d.progress;else if(d.ready)brainOk=true;else if(d.error){if(d.id===undefined)brainBad=d.error;console.warn(d.error);painting=want=false;if(d.id!==undefined)brainBad=d.error}else if(d.id===job)painted(d)}}
+let paintAt=0,keyAt=0,busy=0;
+// one moment of the camera: all its pixels and where the person is
+function snap(img){const w=v.videoWidth,h=v.videoHeight;if(cap.width!==w||cap.height!==h){cap.width=w;cap.height=h}const c=cap.getContext('2d',{willReadFrequently:true});c.drawImage(img,0,0,w,h);const px=c.getImageData(0,0,w,h).data,x=in256.getContext('2d',{willReadFrequently:true});x.globalCompositeOperation='copy';x.drawImage(mk,0,0,B,B);const b=x.getImageData(0,0,B,B).data,mask=new Float32Array(B*B);for(let i=0;i<mask.length;i++)mask[i]=b[i*4+3]>38?1:0;return{w,h,px,mask}}
+const post=(o)=>brain.postMessage(o,[o.px.buffer,o.mask.buffer]);
+function paintRoom(img){if(!brainOk||painting)return;painting=true;job++;shotA=lastA&&lastA.slice();shotO=lastO;post({id:job,quick:kind==='ai',...snap(img)})}
+function note(img){if(!brainOk||painting||busy>1||performance.now()-keyAt<(ph==='sway'?220:350)||ph==='fit')return;busy++;keyAt=performance.now();post({id:job,key:true,hold:true,...snap(img)})}
+function painted(d){if(!d.more){painting=false;paintAt=performance.now();window.PAINTMS=Math.round(d.ms)}window.LEFT=d.left;window.REAL=d.real;if(!camOn||hidden()&&d.more||!pl.length||d.w!==pl[0].w||d.h!==pl[0].h)return;
+ gl.bindTexture(3553,pl[pi].t);gl.texImage2D(3553,0,6408,6408,5121,new ImageData(d.px,d.w,d.h));dirty=true;if(d.more)return;if(!d.quick){est=cl(d.ms/1000+.4,2,20);try{localStorage.setItem('invisible-paint',est.toFixed(1))}catch{}}
+ kind='ai';gain=[1,1,1];staleN=0;$('redo').textContent='Paint again';ready=true;if(want&&ph!=='still'&&ph!=='sway'&&ph!=='fit'){want=false;say('');vanish(true)}}
+// ---- tell the person exactly what is happening: hold still, sway, then snap
+let ph='',phT=0,phN=0,shakyT=0,est=6;try{est=cl(+localStorage.getItem('invisible-paint')||6,2,20)}catch{}
+const SWAY=8,q1=x=>document.querySelector(x),card=(num,part,a,b,bad)=>{const e=$('scan');e.hidden=false;e.className=bad?'bad':'';const T=(n,t)=>{if(n.textContent!==t)n.textContent=t};T(q1('#ring text'),num);q1('#ring .b').style.strokeDashoffset=195*(1-cl(part));T(q1('#scan strong'),a);T(q1('#scan span'),b)};
+const go=()=>{ph='go';$('scan').hidden=true;chime(true)};
+let stepAt=0;function steps(){const dt=Math.min(.7,clock()-stepAt);stepAt=clock();if(!camOn){$('scan').hidden=$('hear').hidden=true;return}
+ const moving=calmN===0;shakyT=moving?.5:Math.max(0,shakyT-dt);const bad=shakyT>0&&!hidden();
+ if(ready&&kind==='real')ph='go';else if(!ready){ph=force||brainBad||cover<=.02&&!painting?'':!brainOk?'load':'still';if(ph!=='still')phT=0}else if(ph==='still')ph='sway',phT=0,phN=0;
+ if(ph==='load')card(pct+'%',pct/100,'Getting ready','Only slow the first time');
+ else if(ph==='still'){if(painting)phT+=dt;const l=Math.ceil(est-phT);bad?card('!',1,'Hold the phone still','It is recording your room'):card(l>0?String(l):'…',phT/est,'Recording your room',l>0?'Hold the phone still':'Almost there, keep holding still')}
+ else if(ph==='sway'){if(!bad)phT+=dt;const l=Math.ceil(SWAY-phT);bad?card('!',phT/SWAY,'Phone moved','Keep the phone still, move only yourself'):card(String(Math.max(1,l)),phT/SWAY,phT%4<2?'← Lean left slowly':'Lean right slowly →','So I can see the wall behind you');if(phT>=SWAY)settle()}
+ else if(ph==='fit'){phT+=dt;card('…',phT/est,'Finishing the wall','Hold still for a moment');if(phT>25)go()}
+ else $('scan').hidden=true;
+ const h=$('hear'),show=ph==='go'&&!timer&&(clock()>quiet-.15||want);h.hidden=!show;if(show){const t=hidden()?(snaps?'Snap again to come back':'Tap Come back to return'):want?'Vanishing…':snaps?'Snap your fingers to vanish':'Tap Vanish to disappear';if(h.lastChild.textContent!==t)h.lastChild.textContent=t}}
+function settle(){ph='fit';phT=0;brain.postMessage({settle:true,id:job})}
+// has the phone moved (or the light changed a lot) since the room was painted?
+let lastO=null,shotO=null;function watch(a){const o=new Uint8Array(2560);for(let i=0;i<2560;i++)o[i]=open(i)?1:0;
+ const cmp=(b,q)=>{let f=0,p=0,n=0;for(let i=0;i<2560;i++)if(o[i]&&q[i]){f+=a[i*4+1];p+=b[i*4+1];n++}if(n<150)return 0;const g=f/Math.max(1,p);let e=0;for(let i=0;i<2560;i++)if(o[i]&&q[i])e+=Math.min(60,Math.abs(a[i*4+1]-b[i*4+1]*g));return e/n};
+ calmN=lastA&&cmp(lastA,lastO)<8?calmN+1:0;lastA=a.slice();lastO=o;if(kind==='ai'&&shotA&&!painting)staleN=cmp(shotA,shotO)>9?staleN+1:0;return staleN>3}
 
 // ---- every frame
 function measure(src){tx.globalCompositeOperation='copy';tx.drawImage(src,0,0,64,40);const a=tx.getImageData(0,0,64,40).data;let d=0,c=0;for(let i=0;i<2560;i++){const m=a[i*4+3]/255;d+=Math.abs(m-grid[i]);c+=m;grid[i]=m}cover=c/2560;const e=cl(d/Math.max(60,c)*3.2);move+=(e-move)*(e>move?.5:.1)}
-function step(dt){T+=dt;mixw=Math.min(1,mixw+dt*2);listen();
+function step(dt){T+=dt;steps();mixw=Math.min(1,mixw+dt*2);
  if(!camOn){if(demo>=0){demo+=dt;if(demo>2.6&&to>1)vanish(true);if(demo>7){demo=0;vanish(false);const n=(style+1)%3;old=style;style=n===2?0:n;mixw=1;ms.forEach((b,j)=>b.setAttribute('aria-pressed',style===j))}}
   person();put(tf,shot);const c=mk.getContext('2d');c.globalCompositeOperation='copy';c.drawImage(man,0,0,256,160);put(tm,man);measure(mk);soften()}
  else scan(dt);
@@ -152,35 +219,39 @@ function step(dt){T+=dt;mixw=Math.min(1,mixw+dt*2);listen();
  if(L>-.1&&L<1.1&&ready!==null){const n=Math.abs(d)>.01?14:drag||L<1&&L>0?1.2:0;for(let i=0;i<n;i++){if(R()>n)continue;const sx=R(),z=camOn?fitv():[1,1];let gx=(sx-.5)*z[0]+.5;const gy=(L-.5)*z[1]+.5;if(camOn&&front)gx=1-gx;if(gx<0||gx>1||gy<0||gy>=1||grid[(gy*40|0)*64+(gx*64|0)]<.5)continue;if(bits.length<600)bits.push({x:sx*W,y:(L+(R()-.5)*.07)*H,vx:(R()-.5)*90,vy:(R()-.6)*120,l:.4+R()*.8,m:1,s:1.5+R()*3})}}
  for(const b of bits){b.x+=b.vx*dt;b.y+=b.vy*dt;b.l-=dt}bits=bits.filter(b=>b.l>0)}
 const fitv=()=>{const w=v.videoWidth||16,h=v.videoHeight||9,z=Math.max(W/w,H/h);return[W/(w*z),H/(h*z)]};
-function draw(){const z=camOn?fitv():[1,1],pt=camOn?pl[pi].t:tr,ok=camOn?ready:true;gl.disable(3042);gl.viewport(0,0,cv.width,cv.height);use(main,[['frame',tf],['plate',pt],['mask',tm],['soft',s2.t]]);gl.uniform2f(main.res,cv.width,cv.height);gl.uniform2f(main.fit,...z);gl.uniform2f(main.px,1/(camOn?v.videoWidth:W),1/(camOn?v.videoHeight:H));for(const[n,x]of[['T',T],['L',L],['style',style],['old',old],['mixw',mixw],['move',calm?move*.3:move],['cam',camOn&&front?1:0],['ready',ok?1:0]])gl.uniform1f(main[n],x);full();
+function draw(){const z=camOn?fitv():[1,1],pt=camOn?pl[pi].t:tr,ok=camOn?ready:true;gl.disable(3042);gl.viewport(0,0,cv.width,cv.height);use(main,[['frame',tf],['plate',pt],['mask',tm],['soft',s2.t]]);gl.uniform2f(main.res,cv.width,cv.height);gl.uniform1f(main.learnv,0);gl.uniform1f(main.whole,camOn?1:0);gl.uniform3f(main.gain,...(camOn?gain:[1,1,1]));gl.uniform2f(main.fit,...z);gl.uniform2f(main.px,1/(camOn?v.videoWidth:W),1/(camOn?v.videoHeight:H));for(const[n,x]of[['T',T],['L',L],['style',style],['old',old],['mixw',mixw],['move',calm?move*.3:move],['cam',camOn&&front?1:0],['ready',ok?1:0]])gl.uniform1f(main[n],x);full();
  let n=0;for(const b of bits){const a=cl(b.l*2)*(.6+.4*Math.sin(b.l*40));let o=n++*48;for(const[x,y]of[[-1,-1],[1,-1],[1,1],[-1,-1],[1,1],[-1,1]]){buf[o++]=b.x+x*b.s*1.7;buf[o++]=b.y+y*b.s*1.7;buf[o++]=x;buf[o++]=y;buf[o++]=.75;buf[o++]=1;buf[o++]=1;buf[o++]=a}}
  if(n){gl.enable(3042);gl.blendFunc(1,1);gl.useProgram(sp.p);gl.uniform2f(sp.r,W,H);gl.bindBuffer(34962,qb);gl.bufferData(34962,buf.subarray(0,n*48),35048);gl.enableVertexAttribArray(1);gl.enableVertexAttribArray(2);gl.vertexAttribPointer(0,2,5126,false,32,0);gl.vertexAttribPointer(1,2,5126,false,32,8);gl.vertexAttribPointer(2,4,5126,false,32,16);gl.drawArrays(4,0,n*6)}}
-let last=0,slow=0;function frame(n){const dt=cl((n-last)/1000,.001,.05);last=n;if(dt>.03&&!camOn){if(++slow>30&&q>.45&&!mr){q*=.82;slow=0;size()}}else slow=Math.max(0,slow-.5);step(dt);draw();requestAnimationFrame(frame)}
+let last=0,slow=0;function frame(n){const dt=cl((n-last)/1000,.001,.05);last=n;if(dt>(camOn?.045:.03)){if(++slow>30&&q>(camOn?.7:.45)&&!mr){q*=.82;slow=0;size()}}else slow=Math.max(0,slow-.5);step(dt);const still=camOn&&!dirty&&!bits.length&&mixw>=1&&L>1.2&&to>1.2;if(!still){draw();dirty=false}requestAnimationFrame(frame)}
 
 // ---- camera: first learn the empty room, then hide the person in it
 let front=true,lock=null,clip=null,timer=0,stream=null,seg=null,mr=null,fresh=null,wait=0,empty=0,force=0,snaps=false;const alone=self===top;
 if(alone&&window.MediaRecorder&&cv.captureStream)$('rec').hidden=false;
 const LIB='https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation@0.1.1675465747/';
-function camStop(t){camOn=false;ready=false;stream?.getTracks().forEach(t=>t.stop());stream=null;ear=null;ew?.disconnect();lock?.release?.().catch(()=>{});lock=null;document.body.classList.remove('live');if(mr)mr.stop();$('keep').hidden=true;for(const i of['redo','turn','soon'])$(i).hidden=true;clearTimeout(timer);timer=0;L=to=1.25;label();size();say(t)}
-let alive=0;const start=async()=>{used=true;alive=0;if(!on)setSound(true);demo=-1;if(!navigator.mediaDevices?.getUserMedia)return say(isSecureContext?'This browser cannot use the camera. Open the link in Safari or Chrome.':'The camera needs a secure link that starts with https.');const vid={width:{ideal:1280},height:{ideal:720},facingMode:front?'user':'environment'};
- try{say('Allow the camera and microphone');try{stream=await navigator.mediaDevices.getUserMedia({video:vid,audio:{echoCancellation:true,noiseSuppression:false,autoGainControl:false}})}catch{stream=await navigator.mediaDevices.getUserMedia({video:vid})}v.srcObject=stream;await v.play();awake();document.body.classList.add('live');snaps=hearing(stream)}catch{return camStop('No camera access. Allow it in the browser and try again.')}
+function camStop(t){camOn=false;ready=want=painting=false;kind=ph='';job++;stream?.getTracks().forEach(t=>t.stop());stream=null;ear=null;ew?.disconnect();lock?.release?.().catch(()=>{});lock=null;document.body.classList.remove('live');if(mr)mr.stop();$('keep').hidden=true;for(const i of['redo','turn','soon'])$(i).hidden=true;clearTimeout(timer);timer=0;L=to=1.25;label();size();say(t)}
+let alive=0;let loading=null;const load=()=>loading||(loading=(async()=>{await new Promise((y,n)=>{const s=document.createElement('script');s.src=LIB+'selfie_segmentation.js';s.crossOrigin='anonymous';s.onload=y;s.onerror=n;document.head.append(s)});const g=new SelfieSegmentation({locateFile:f=>LIB+f});g.onResults(seen);await g.initialize();seg=g})().catch(e=>{loading=null;throw e}));
+const start=async()=>{used=true;alive=0;style=old=2;mixw=1;ms.forEach((b,j)=>b.setAttribute('aria-pressed',j===2));if(!on)setSound(true);demo=-1;if(!navigator.mediaDevices?.getUserMedia)return say(isSecureContext?'This browser cannot use the camera. Open the link in Safari or Chrome.':'The camera needs a secure link that starts with https.');const vid={width:{ideal:1280},height:{ideal:720},facingMode:front?'user':'environment'};
+ load().catch(()=>{});wake();try{say('Allow the camera and microphone');try{stream=await navigator.mediaDevices.getUserMedia({video:vid,audio:{echoCancellation:true,noiseSuppression:false,autoGainControl:false}})}catch{stream=await navigator.mediaDevices.getUserMedia({video:vid})}v.srcObject=stream;await v.play();awake();document.body.classList.add('live');snaps=hearing(stream)}catch{return camStop('No camera access. Allow it in the browser and try again.')}
  try{say('Getting ready');
-  if(!seg){await new Promise((y,n)=>{const s=document.createElement('script');s.src=LIB+'selfie_segmentation.js';s.crossOrigin='anonymous';s.onload=y;s.onerror=n;document.head.append(s)});const g=new SelfieSegmentation({locateFile:f=>LIB+f});g.onResults(seen);await g.initialize();seg=g}
+  await load();
   if(stream){seg.setOptions({modelSelection:v.videoHeight>v.videoWidth?0:1});track(stream);const me=stream;setTimeout(()=>{if(stream===me&&!alive)camStop('Body tracking did not start on this phone. Please send a screenshot of this.')},25000)}}catch(e){console.warn(e);camStop('Body tracking did not load: '+String(e&&e.message||e.type||e).slice(0,90))}};
 $('cam').onclick=()=>{if(!stream)start()};$('shut').onclick=()=>camStop('');
 $('turn').onclick=()=>{front=!front;camStop('');start()};
 $('soon').onclick=()=>{if(timer||!ready)return;let n=5;const tick=()=>{if(!n){timer=0;say('');if(ready)flip();return}say((hidden()?'Back in ':'Vanish in ')+n--);timer=setTimeout(tick,1000)};tick()};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&stream){v.play().catch(()=>{});awake()}});
 async function awake(){try{lock=await navigator.wakeLock?.request('screen')}catch{}}
-async function track(mine){let bad=0;while(stream===mine){try{await seg.send({image:v});bad=0}catch(e){if(++bad>20){console.warn(e);camStop('Body tracking stopped: '+String(e&&e.message||e).slice(0,90));return}}await new Promise(r=>requestAnimationFrame(r))}}
-function rescan(){ready=false;wait=empty=force=0;L=to=1.25;label();$('redo').textContent='Scan in 5 sec'}
-$('redo').onclick=()=>{if(ready)rescan();else force=5};
-function seen(r){alive++;if(!stream)return;if(!v.videoWidth)return;if(!camOn||pl[0].w!==v.videoWidth||pl[0].h!==v.videoHeight){const w=v.videoWidth,h=v.videoHeight;for(const f of pl){gl.deleteTexture(f.t);gl.deleteFramebuffer(f.f)}pl=[fbo(w,h),fbo(w,h)];camOn=true;for(const i of['redo','turn','soon'])$(i).hidden=false;rescan()}
+let vf=0;function count(mine){if(stream!==mine)return;vf++;v.requestVideoFrameCallback(()=>count(mine))}
+async function track(mine){let bad=0,did=-1,at=0;const can=!!v.requestVideoFrameCallback;if(can)count(mine);while(stream===mine){if(can&&vf===did&&performance.now()-at<150){await new Promise(r=>requestAnimationFrame(r));continue}did=vf;at=performance.now();if(hidden()&&L<-.1&&style===2)await new Promise(r=>setTimeout(r,140));try{await seg.send({image:v});bad=0}catch(e){if(++bad>20){console.warn(e);camStop('Body tracking stopped: '+String(e&&e.message||e).slice(0,90));return}}await new Promise(r=>requestAnimationFrame(r))}}
+function rescan(){brain?.postMessage({forget:true});ready=want=painting=false;kind='';ph='';phT=0;job++;lastA=null;calmN=0;wait=empty=force=0;L=to=1.25;label();$('redo').textContent='Scan in 5 sec'}
+$('redo').onclick=()=>{if(ready)rescan();else{force=5;label()}};
+function seen(r){alive++;if(!stream)return;if(!v.videoWidth)return;if(!camOn||pl[0].w!==v.videoWidth||pl[0].h!==v.videoHeight){const w=v.videoWidth,h=v.videoHeight;for(const f of pl){gl.deleteTexture(f.t);gl.deleteFramebuffer(f.f)}pl=[fbo(w,h),fbo(w,h)];camOn=true;size();for(const i of['redo','turn','soon'])$(i).hidden=false;rescan()}
  // picture and outline come from the same moment, so nothing lags behind
- put(tf,r.image);const c=mk.getContext('2d');c.globalCompositeOperation='copy';c.drawImage(r.segmentationMask,0,0,256,160);put(tm,mk);measure(mk);soften();if(ready)study(.12);fresh=true}
+ put(tf,r.image);const c=mk.getContext('2d');c.globalCompositeOperation='destination-in';c.fillStyle='rgba(0,0,0,.6)';c.fillRect(0,0,256,160);c.globalCompositeOperation='source-over';c.drawImage(r.segmentationMask,0,0,256,160);put(tm,mk);measure(mk);soften();pic=light(r.image);
+ if(!hidden()&&L>1.1){const moved=watch(pic),here=cover>.02;if(kind!=='real'&&calmN>1&&!want)note(r.image);if(kind==='real'){if(avg<14){const k=1/(++avg+1);study(k);keep(pic,k)}else{match(pic);if(off>12){kind='';ready=false}}}
+  if(here&&kind!=='real'&&(kind===''||moved||want&&staleN>0)&&(want||calmN>3&&performance.now()-paintAt>1500))paintRoom(r.image);else if(want&&kind&&ready&&!painting&&!moved&&(ph==='go'||kind==='real')){want=false;say('');vanish(true)}}fresh=dirty=true}let pic=null;
 let scanAt=0;function scan(){if(ready)return;const now=performance.now(),dt=Math.min(.6,(now-scanAt)/1000);scanAt=now;wait+=dt;empty=cover<.012?empty+dt:0;if(force>0){force-=dt;say('Stay out of view. Scanning in '+Math.max(1,Math.ceil(force)));if(force<=0)force=-1}
- else if(force===0)say(wait<3.5?'Stand the phone up, then step out of view':empty>0?'Scanning the empty room':'Step fully out of view');
- if(fresh&&(force===-1||wait>3.5&&empty>1.2&&force===0)){study(1);study(1);ready=true;force=0;chime(true);$('redo').textContent='Scan again';say(snaps?'Room saved. Walk in and snap your fingers':'Room saved. Tap In 5 sec, then walk in');quiet=clock()+1.3;setTimeout(()=>ready&&!timer&&say(''),6500)}}
+ else if(force===0)say(brainBad&&cover>.02?'Step out of view for a second so I can see the room':cover>.02||painting?'':empty>0?'Scanning the empty room':'Come into view')
+ if(fresh&&(force===-1||wait>2.5&&empty>.8&&force===0)){gain=[1,1,1];avg=off=0;study(1);study(1);keep(pic,1);label();kind='real';ready=true;force=0;chime(true);$('redo').textContent='Scan again';say(snaps?'Room saved. Walk in and snap your fingers':'Room saved. Tap In 5 sec, then walk in');quiet=clock()+1.3;setTimeout(()=>ready&&!timer&&say(''),6500)}}
 $('rec').onclick=()=>{if(mr){mr.stop();return}audio();const s=cv.captureStream(60);tap.stream.getAudioTracks().forEach(t=>s.addTrack(t));
  const type=['video/mp4;codecs=avc1.640033,mp4a.40.2','video/mp4','video/webm'].find(t=>MediaRecorder.isTypeSupported(t)),parts=[];mr=new MediaRecorder(s,{mimeType:type,videoBitsPerSecond:16e6});
  mr.ondataavailable=e=>parts.push(e.data);mr.onstop=()=>{clip=new File([new Blob(parts,{type:type.split(';')[0]})],'invisible.'+(type.includes('mp4')?'mp4':'webm'),{type:type.split(';')[0]});mr=null;press('rec',false);$('rec').textContent='Record';$('keep').hidden=!stream;say('Tap Save to keep it');setTimeout(()=>say(''),2500)};
