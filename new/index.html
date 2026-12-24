@@ -164,22 +164,21 @@ function keep(a,k){for(let i=0;i<2560;i++){const all=k>.9,free=all||open(i);if(a
 
 // ---- a small AI model redraws the wall behind the person from one picture, so nobody has to leave or hold still for a scan
 let brain=null,brainOk=false,brainBad='',pct=0,job=0,painting=false,want=false,kind='',calmN=0,staleN=0,shotA=null,lastA=null;
-const cap=mkc(),in256=mkc(),out256=mkc(),B=256;in256.width=in256.height=out256.width=out256.height=B;
-function wake(){if(brain||brainBad)return;try{brain=new Worker('brain.js')}catch(e){brainBad=String(e);return}brain.onerror=e=>{brainBad=String(e.message||'worker');want=painting=false};brain.onmessage=({data:d})=>{if(d.progress!==undefined)pct=d.progress;else if(d.ready)brainOk=true;else if(d.error){if(d.id===undefined)brainBad=d.error;console.warn(d.error);painting=want=false;if(d.id!==undefined)brainBad=d.error}else if(d.id===job)painted(d)}}
-// grow a shape by n pixels
-const grow=(a,n)=>{for(const st of[1,B]){const o=new Float32Array(a.length);for(let i=0;i<a.length;i++){const p=st===1?i%B:i/B|0;let m=0;for(let k=Math.max(-n,-p);k<=Math.min(n,B-1-p);k++){const v=a[i+k*st];if(v>m)m=v}o[i]=m}a=o}return a},smooth=(a,n)=>{for(const st of[1,B]){const o=new Float32Array(a.length);for(let i=0;i<a.length;i++){const p=st===1?i%B:i/B|0;let m=0,c=0;for(let k=Math.max(-n,-p);k<=Math.min(n,B-1-p);k++){m+=a[i+k*st];c++}o[i]=m/c}a=o}return a};
-let edgeMask=null,paintAt=0;
-function paintRoom(img){if(!brainOk||painting)return;painting=true;job++;const w=v.videoWidth,h=v.videoHeight;cap.width=w;cap.height=h;cap.getContext('2d').drawImage(img,0,0,w,h);shotA=lastA&&lastA.slice();
- const x=in256.getContext('2d',{willReadFrequently:true});x.imageSmoothingQuality='high';x.globalCompositeOperation='copy';x.drawImage(cap,0,0,B,B);const a=x.getImageData(0,0,B,B).data;x.drawImage(mk,0,0,B,B);const b=x.getImageData(0,0,B,B).data;x.globalCompositeOperation='source-over';
- let m=new Float32Array(B*B);for(let i=0;i<m.length;i++)m[i]=b[i*4+3]>38?1:0;m=grow(m,12);edgeMask=m;const im=new Float32Array(3*B*B);for(let i=0;i<m.length;i++)for(let k=0;k<3;k++)im[k*B*B+i]=a[i*4+k]/255;const mm=m.slice();brain.postMessage({id:job,image:im,mask:mm},[im.buffer,mm.buffer])}
-function painted(d){painting=false;paintAt=performance.now();window.PAINTMS=Math.round(d.ms);if(!camOn||hidden()||!pl.length||cap.width!==pl[0].w||cap.height!==pl[0].h)return;
- // keep the real picture everywhere except where the person was, with a soft seam
- const soft=smooth(edgeMask,4),N=B*B,o=new ImageData(B,B);for(let i=0;i<N;i++){for(let k=0;k<3;k++)o.data[i*4+k]=d.out[k*N+i]*255;o.data[i*4+3]=cl(soft[i]*2-.9)*255}
- out256.getContext('2d').putImageData(o,0,0);const x=cap.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(out256,0,0,cap.width,cap.height);
- put(pl[pi].t,cap);kind='ai';gain=[1,1,1];staleN=0;$('redo').textContent='Paint again';if(!ready){ready=true;chime(true)}dirty=true;if(!want&&$('say').textContent.startsWith('Painting'))say('Ready. '+(snaps?'Snap your fingers':'Tap Vanish')),setTimeout(()=>!want&&!timer&&ready&&say(''),2500);if(want){want=false;say('');vanish(true)}}
+const cap=mkc(),in256=mkc(),B=256;in256.width=in256.height=B;
+function wake(){if(brain||brainBad)return;try{brain=new Worker('brain.js?v=4')}catch(e){brainBad=String(e);return}brain.onerror=e=>{brainBad=String(e.message||'worker');want=painting=false};brain.onmessage=({data:d})=>{if(d.ack)busy=Math.max(0,busy-1);else if(d.dbg)(window.DBG=window.DBG||[]).push(d.dbg);else if(d.progress!==undefined)pct=d.progress;else if(d.ready)brainOk=true;else if(d.error){if(d.id===undefined)brainBad=d.error;console.warn(d.error);painting=want=false;if(d.id!==undefined)brainBad=d.error}else if(d.id===job)painted(d)}}
+let paintAt=0,keyAt=0,busy=0;
+// one moment of the camera: all its pixels and where the person is
+function snap(img){const w=v.videoWidth,h=v.videoHeight;if(cap.width!==w||cap.height!==h){cap.width=w;cap.height=h}const c=cap.getContext('2d',{willReadFrequently:true});c.drawImage(img,0,0,w,h);const px=c.getImageData(0,0,w,h).data,x=in256.getContext('2d',{willReadFrequently:true});x.globalCompositeOperation='copy';x.drawImage(mk,0,0,B,B);const b=x.getImageData(0,0,B,B).data,mask=new Float32Array(B*B);for(let i=0;i<mask.length;i++)mask[i]=b[i*4+3]>38?1:0;return{w,h,px,mask}}
+const post=(o)=>brain.postMessage(o,[o.px.buffer,o.mask.buffer]);
+function paintRoom(img){if(!brainOk||painting)return;painting=true;job++;shotA=lastA&&lastA.slice();shotO=lastO;post({id:job,quick:want,...snap(img)})}
+function note(img){if(!brainOk||painting||busy>1||performance.now()-keyAt<350)return;busy++;keyAt=performance.now();post({id:job,key:true,...snap(img)})}
+function painted(d){if(!d.more){painting=false;paintAt=performance.now();window.PAINTMS=Math.round(d.ms)}window.LEFT=d.left;window.REAL=d.real;if(!camOn||hidden()&&d.more||!pl.length||d.w!==pl[0].w||d.h!==pl[0].h)return;
+ gl.bindTexture(3553,pl[pi].t);gl.texImage2D(3553,0,6408,6408,5121,new ImageData(d.px,d.w,d.h));dirty=true;if(d.more)return;
+ kind='ai';gain=[1,1,1];staleN=0;$('redo').textContent='Paint again';if(!ready){ready=true;chime(true)}if(!want&&$('say').textContent.startsWith('Painting'))say(d.left>.25?'Ready. Sway a little for a sharper wall, then '+(snaps?'snap':'tap Vanish'):'Ready. '+(snaps?'Snap your fingers':'Tap Vanish')),setTimeout(()=>!want&&!timer&&ready&&say(''),4000);if(want){want=false;say('');vanish(true)}}
 // has the phone moved (or the light changed a lot) since the room was painted?
-function watch(a){const cmp=b=>{let f=0,p=0,n=0;for(let i=0;i<2560;i++)if(open(i)){f+=a[i*4+1];p+=b[i*4+1];n++}if(n<150)return 0;const g=f/Math.max(1,p);let e=0;for(let i=0;i<2560;i++)if(open(i))e+=Math.min(60,Math.abs(a[i*4+1]-b[i*4+1]*g));return e/n};
- calmN=lastA&&cmp(lastA)<8?calmN+1:0;lastA=a.slice();if(kind==='ai'&&shotA&&!painting)staleN=cmp(shotA)>9?staleN+1:0;return staleN>3}
+let lastO=null,shotO=null;function watch(a){const o=new Uint8Array(2560);for(let i=0;i<2560;i++)o[i]=open(i)?1:0;
+ const cmp=(b,q)=>{let f=0,p=0,n=0;for(let i=0;i<2560;i++)if(o[i]&&q[i]){f+=a[i*4+1];p+=b[i*4+1];n++}if(n<150)return 0;const g=f/Math.max(1,p);let e=0;for(let i=0;i<2560;i++)if(o[i]&&q[i])e+=Math.min(60,Math.abs(a[i*4+1]-b[i*4+1]*g));return e/n};
+ calmN=lastA&&cmp(lastA,lastO)<8?calmN+1:0;lastA=a.slice();lastO=o;if(kind==='ai'&&shotA&&!painting)staleN=cmp(shotA,shotO)>9?staleN+1:0;return staleN>3}
 
 // ---- every frame
 function measure(src){tx.globalCompositeOperation='copy';tx.drawImage(src,0,0,64,40);const a=tx.getImageData(0,0,64,40).data;let d=0,c=0;for(let i=0;i<2560;i++){const m=a[i*4+3]/255;d+=Math.abs(m-grid[i]);c+=m;grid[i]=m}cover=c/2560;const e=cl(d/Math.max(60,c)*3.2);move+=(e-move)*(e>move?.5:.1)}
@@ -215,12 +214,12 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&stream){v
 async function awake(){try{lock=await navigator.wakeLock?.request('screen')}catch{}}
 let vf=0;function count(mine){if(stream!==mine)return;vf++;v.requestVideoFrameCallback(()=>count(mine))}
 async function track(mine){let bad=0,did=-1,at=0;const can=!!v.requestVideoFrameCallback;if(can)count(mine);while(stream===mine){if(can&&vf===did&&performance.now()-at<150){await new Promise(r=>requestAnimationFrame(r));continue}did=vf;at=performance.now();try{await seg.send({image:v});bad=0}catch(e){if(++bad>20){console.warn(e);camStop('Body tracking stopped: '+String(e&&e.message||e).slice(0,90));return}}await new Promise(r=>requestAnimationFrame(r))}}
-function rescan(){ready=want=painting=false;kind='';job++;lastA=null;calmN=0;wait=empty=force=0;L=to=1.25;label();$('redo').textContent='Scan in 5 sec'}
+function rescan(){brain?.postMessage({forget:true});ready=want=painting=false;kind='';job++;lastA=null;calmN=0;wait=empty=force=0;L=to=1.25;label();$('redo').textContent='Scan in 5 sec'}
 $('redo').onclick=()=>{if(ready)rescan();else{force=5;label()}};
 function seen(r){alive++;if(!stream)return;if(!v.videoWidth)return;if(!camOn||pl[0].w!==v.videoWidth||pl[0].h!==v.videoHeight){const w=v.videoWidth,h=v.videoHeight;for(const f of pl){gl.deleteTexture(f.t);gl.deleteFramebuffer(f.f)}pl=[fbo(w,h),fbo(w,h)];camOn=true;size();for(const i of['redo','turn','soon'])$(i).hidden=false;rescan()}
  // picture and outline come from the same moment, so nothing lags behind
  put(tf,r.image);const c=mk.getContext('2d');c.globalCompositeOperation='destination-in';c.fillStyle='rgba(0,0,0,.6)';c.fillRect(0,0,256,160);c.globalCompositeOperation='source-over';c.drawImage(r.segmentationMask,0,0,256,160);put(tm,mk);measure(mk);soften();pic=light(r.image);
- if(!hidden()){const moved=watch(pic),here=cover>.02;if(kind==='real'){if(avg<14){const k=1/(++avg+1);study(k);keep(pic,k)}else{match(pic);if(off>12){kind='';ready=false}}}
+ if(!hidden()&&L>1.1){const moved=watch(pic),here=cover>.02;if(kind!=='real'&&calmN>1&&!want)note(r.image);if(kind==='real'){if(avg<14){const k=1/(++avg+1);study(k);keep(pic,k)}else{match(pic);if(off>12){kind='';ready=false}}}
   if(here&&kind!=='real'&&(kind===''||moved||want&&staleN>0)&&(want||calmN>3&&performance.now()-paintAt>1500))paintRoom(r.image);else if(want&&kind&&ready&&!painting&&!moved){want=false;say('');vanish(true)}}fresh=dirty=true}let pic=null;
 let scanAt=0;function scan(){if(ready)return;const now=performance.now(),dt=Math.min(.6,(now-scanAt)/1000);scanAt=now;wait+=dt;empty=cover<.012?empty+dt:0;if(force>0){force-=dt;say('Stay out of view. Scanning in '+Math.max(1,Math.ceil(force)));if(force<=0)force=-1}
  else if(force===0)say(dark&&wait<3?'Quite dark here. Another light will help':cover>.02||want?(brainBad?'Step out of view for a second so I can see the room':brainOk?'Painting the room behind you':'Loading '+pct+'%, only slow the first time'):empty>0?'Scanning the empty room':'Come into view')
