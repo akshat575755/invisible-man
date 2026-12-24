@@ -44,7 +44,7 @@ function align(b,k){let H=[1,0,0,0,1,0,0,0],ga=1,of=0;
  // sane bend only
  if(Math.abs(H[0]-1)>.35||Math.abs(H[4]-1)>.35||Math.abs(H[1])>.6||Math.abs(H[3])>.6||Math.abs(H[6])>.25||Math.abs(H[7])>.25)return null;return{H,ga,of,err,cnt}}
 // ---- the current room: base picture plus, per cell, how much is still a guess (1) or real (0)
-let base=null,mem=[];
+let base=null,mem=[],master=null;   // master: the last wall that was painted in full
 let why='';
 function lay(k,old){const f=align(base,k);why=f?'err '+f.err.toFixed(1):'no match';if(!f||f.err>7)return 0;const{H,ga,of}=f,gu=base.guess,add=new Float32Array(B*B);let n=0;
  for(let y=0;y<B;y++)for(let x=0;x<B;x++){const i=y*B+x;if(gu[i]<(old?.6:.02))continue;const[U,V]=warp(H,(x+.5)/128-1,(y+.5)/128-1);const lim=old?1.25:.985;if(U<-lim||V<-lim||U>lim||V>lim)continue;if(at(k.man,U,V)>0)continue;add[i]=1;n++}
@@ -65,19 +65,20 @@ function lay(k,old){const f=align(base,k);why=f?'err '+f.err.toFixed(1):'no matc
    for(let c2=0;c2<3;c2++){const t=(s[q0+c2]*(1-fx)+s[q0+4+c2]*fx)*(1-fy)+(s[q0+w*4+c2]*(1-fx)+s[q0+w*4+4+c2]*fx)*fy;o[di+c2]=o[di+c2]*(1-a)+(ga*t+of)*a}}}
  for(let i=0;i<gu.length;i++)if(wt[i]>.9)gu[i]=old?.5:0;base.used=(base.used||0)+1;return n}
 const left=()=>{let n=0,m=0;for(let i=0;i<B*B;i++){n+=base.guess[i]>.02;m+=base.man[i]>0}return m?n/m:0};
-const send=(id,extra)=>{const c=base.px.slice();base.shown=base.px.slice();base.fresh=0;postMessage({id,px:c,w:base.w,h:base.h,left:left(),...extra},[c.buffer])};
+const send=(id,extra)=>{const c=base.px.slice();base.fresh=0;if(!extra.quick)master={w:base.w,h:base.h,px:base.px.slice(),mask:new Float32Array(B*B)};postMessage({id,px:c,w:base.w,h:base.h,left:left(),...extra},[c.buffer])};
 async function dream(){const{w,h,px,guess}=base,im=new Float32Array(3*B*B),m=new Float32Array(B*B),n=new Float32Array(B*B);for(let y=0;y<h;y+=2){const b=y*B/h|0;for(let x=0;x<w;x+=2){const i=b*B+(x*B/w|0),s=(y*w+x)*4;n[i]++;for(let k=0;k<3;k++)im[k*B*B+i]+=px[s+k]}}for(let i=0;i<m.length;i++){m[i]=guess[i]>.02?1:0;for(let k=0;k<3;k++)im[k*B*B+i]/=255*Math.max(1,n[i])}
  const d=(await net.run({image:new ort.Tensor('float32',im,[1,3,B,B]),mask:new ort.Tensor('float32',m,[1,1,B,B])})).out.data,sf=smooth(m,4);
  for(let y=0;y<h;y++){const cy=cl((y+.5)*B/h-.5,0,B-1.001),yi=cy|0,fy=cy-yi;for(let x=0;x<w;x++){const cx=cl((x+.5)*B/w-.5,0,B-1.001),xi=cx|0,fx=cx-xi,j=yi*B+xi,a00=(1-fx)*(1-fy),a10=fx*(1-fy),a01=(1-fx)*fy,a11=fx*fy,a=cl((sf[j]*a00+sf[j+1]*a10+sf[j+B]*a01+sf[j+B+1]*a11)*2-.9,0,1);if(a<=0)continue;const i=(y*w+x)*4;for(let k=0;k<3;k++){const q=k*B*B+j;px[i+k]=px[i+k]*(1-a)+255*(d[q]*a00+d[q+1]*a10+d[q+B]*a01+d[q+B+1]*a11)*a}}}}
 function remember(k){let m=mem.findIndex(o=>{let a=0,b=0;for(let i=0;i<B*B;i+=3){if(o.man[i]||k.man[i])b++;if(o.man[i]&&k.man[i])a++}return a/Math.max(1,b)>.94});if(m>=0)mem.splice(m,1);mem.push(k);if(mem.length>7)mem.shift();mem=mem.filter(o=>k.t-o.t<25000)}
 let line=Promise.resolve();
 onmessage=e=>{const d=e.data;line=line.then(async()=>{try{
- if(d.forget){mem=[];base=null;return}
+ if(d.forget){mem=[];base=master=null;return}
+ if(d.settle){if(base&&base.id===d.id&&base.carried)for(const o of[...mem].reverse())if(left()>.004&&o.raw!==base.raw)base.fresh=(base.fresh||0)+lay(o);if(base&&base.id===d.id&&base.fresh>30){if(left()>.004)await dream();send(d.id,{more:true})}postMessage({settled:true});return}
  const k=view(d);if(d.key){remember(k);if(base&&base.id===d.id&&left()>.004){const n=lay(k);postMessage({dbg:why});base.fresh=(base.fresh||0)+n;
   // enough new real wall: repaint the rest so that it fits the real parts, then show it
-  if(base.fresh>400){if(left()>.004)await dream();send(d.id,{more:true})}}postMessage({ack:true});return}
- await ready;const t=performance.now(),prev=base;base=k;base.id=d.id;base.raw=k.px;base.px=k.px.slice();base.guess=k.man.slice();remember(k);const holes=()=>{let n=0;for(const g of base.guess)n+=g>.6;return n};let quick=false;
+  if(!d.hold&&base.fresh>400){if(left()>.004)await dream();send(d.id,{more:true})}}postMessage({ack:true});return}
+ await ready;const t=performance.now();base=k;base.id=d.id;base.raw=k.px;base.px=k.px.slice();base.guess=k.man.slice();remember(k);const holes=()=>{let n=0;for(const g of base.guess)n+=g>.6;return n};let quick=false;
  // in a hurry: carry the finished wall over from a moment ago instead of painting it anew
- if(d.quick&&prev&&prev.shown&&prev.w===k.w&&prev.h===k.h){lay(view({w:prev.w,h:prev.h,px:prev.shown,mask:new Float32Array(B*B)}),true);quick=holes()<=20}
+ if(d.quick&&master&&master.w===k.w&&master.h===k.h){lay(view(master),true);quick=holes()<=20;base.carried=quick}
  let real=0;if(!quick){base.px=k.px.slice();base.guess=k.man.slice();for(const o of[...mem].reverse())if(o!==k&&left()>.004)lay(o);real=1-left();if(left()>.002)await dream()}postMessage({dbg:'quick '+quick+' '+why});send(d.id,{ms:performance.now()-t,real,quick})
 }catch(x){postMessage({id:d.id,error:String(x&&x.message||x)})}})};

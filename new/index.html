@@ -25,17 +25,25 @@ button:focus-visible{outline:3px solid var(--c);outline-offset:2px}
 #row{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px}#row>div:last-child{display:flex;flex-direction:column;align-items:flex-end;gap:8px}
 #go{width:92px;height:92px;padding:0;border-radius:50%;background:var(--c);color:#fff;border:5px solid #fffaf0;font-size:18px;line-height:1.1}
 #rec[aria-pressed=true]{background:#c4152b;color:#fff}#keep{background:#1f7a52;color:#fff}
+#scan{position:fixed;left:50%;top:calc(76px + env(safe-area-inset-top,0px));transform:translateX(-50%);width:min(360px,calc(100% - 24px));display:flex;align-items:center;gap:14px;padding:12px 18px 12px 12px;border-radius:26px;background:#1f2a2cf2;color:#fffaf0;pointer-events:none}
+#scan div{flex:1}#scan strong{display:block;font-size:21px;line-height:1.15;font-weight:500}#scan span{display:block;margin-top:3px;font-size:16px;line-height:1.25}
+#ring{flex:none;width:76px;height:76px}#ring circle{fill:none;stroke-width:7}#ring .a{stroke:#fffaf03d}#ring .b{stroke:#ff8a5c;stroke-linecap:round;transform:rotate(-90deg);transform-origin:50% 50%;stroke-dasharray:195}#ring text{fill:#fffaf0;font:500 29px Outfit,system-ui,sans-serif;text-anchor:middle}
+#scan.bad{background:#b3261ef2}#scan.bad .b{stroke:#fff}
+#hear{width:max-content;max-width:100%;margin:0 auto 12px;padding:10px 20px 10px 14px;border-radius:26px;background:#1f2a2cf2;color:#fffaf0;font-size:19px;line-height:1.2;font-weight:500;display:flex;align-items:center;gap:12px}
+#hear i{flex:none;width:16px;height:16px;margin:8px;border-radius:50%;background:#ff8a5c;box-shadow:0 0 0 calc(var(--lv,0)*12px) #ff8a5c59}
 body.live #intro,body:not(.live) #top,body:not(.live) #bar{display:none}
 [hidden]{display:none!important}
 </style></head><body>
 <canvas id="c" aria-label="A person in a sunny room who can turn invisible"></canvas>
 <p id="say" role="status"></p>
+<div id="scan" hidden><svg id="ring" viewBox="0 0 76 76" aria-hidden="true"><circle class="a" cx="38" cy="38" r="31"/><circle class="b" cx="38" cy="38" r="31"/><text x="38" y="48"></text></svg><div><strong role="status"></strong><span></span></div></div>
 <div id="top"><button id="shut">Close</button><button id="turn" hidden>Flip</button><button id="snd" aria-pressed="false">Sound</button><button id="redo" hidden>Scan again</button></div>
 <div id="bar">
+<div id="hear" role="status" hidden><i></i><span></span></div>
 <div id="looks"><button class="m" aria-pressed="true">Glass</button><button class="m" aria-pressed="false">Outline</button><button class="m" aria-pressed="false">Gone</button></div>
 <div id="row"><div><button id="soon" hidden>In 5 sec</button></div><button id="go">Vanish</button><div><button id="keep" hidden>Save</button><button id="rec" aria-pressed="false" hidden>Record</button></div></div>
 </div>
-<div id="intro"><h1>Turn invisible</h1><p>Hold your phone or stand it up, look into the camera and snap your fingers. The first time it downloads about 55 MB, so use Wi-Fi. <a href="../dust/">Or turn to dust</a> · <a href="../jarvis/">Meet Jarvis</a> · <a href="../swords/">Summon 10,000 swords</a> · <a href="../butterflies/">Glitter butterflies</a></p><button id="cam" aria-pressed="false">Open my camera</button></div>
+<div id="intro"><h1>Turn invisible</h1><p>It records your room while you hold the phone still, then you snap your fingers to vanish and snap again to come back. The first time it downloads about 55 MB, so use Wi-Fi. <a href="../dust/">Or turn to dust</a> · <a href="../jarvis/">Meet Jarvis</a> · <a href="../swords/">Summon 10,000 swords</a> · <a href="../butterflies/">Glitter butterflies</a></p><button id="cam" aria-pressed="false">Open my camera</button></div>
 <video id="v" playsinline webkit-playsinline muted autoplay></video>
 <script id="fs" type="x">precision highp float;
 uniform vec2 res,fit,px;uniform vec3 gain;uniform float whole,learnv,T,L,style,old,mixw,move,cam,ready;uniform sampler2D frame,plate,mask,soft;
@@ -128,7 +136,7 @@ function size(){W=innerWidth;H=innerHeight;D=Math.min(devicePixelRatio||1,W>900?
 let L=1.25,to=1.25,drag=false,style=0,old=0,mixw=1,move=0,grid=new Float32Array(64*40),cover=0,bits=[];
 const hidden=()=>to<-.1,label=()=>$('go').textContent=hidden()?'Come back':'Vanish';
 function vanish(b){to=b?-.25:1.25;label();chime(b)}
-const flip=()=>{demo=-1;if(!camOn)return vanish(!hidden());if(hidden())return vanish(false);if(kind==='real'&&ready)return vanish(true);if(brainBad){if(ready)vanish(true);return}want=true;say(brainOk?'Painting the room behind you':'Loading '+pct+'%')};$('go').onclick=()=>{first();flip()};
+const flip=()=>{demo=-1;if(!camOn)return vanish(!hidden());if(hidden())return vanish(false);if(kind==='real'&&ready)return vanish(true);if(brainBad){if(ready)vanish(true);return}want=true;if(ph==='sway')settle()};$('go').onclick=()=>{first();flip()};
 let used=false,down=null,demo=0;const first=()=>{if(!used){used=true;if(!on)setSound(true);if(!camOn)say('')}};
 cv.onpointerdown=e=>{first();demo=-1;down=[e.clientX,e.clientY];drag=false;try{cv.setPointerCapture(e.pointerId)}catch{}};
 cv.onpointermove=e=>{if(!down)return;if(!drag&&Math.abs(e.clientY-down[1])>12)drag=true;if(drag){to=cl(e.clientY/H,0,1);label()}};
@@ -144,13 +152,19 @@ function chime(b){quiet=clock()+1.3;if(!on)return;const t=ac.currentTime,s=ac.cr
 
 // ---- the snap of your fingers: a jump out of quiet that fades within a few hundredths of a second
 let ear=null,ew=null,eb=null,floor=.004,quiet=0;const clock=()=>performance.now()/1000;
-let heard=0;function listen(){if(!ear||clock()-heard<.035)return;heard=clock();ear.getFloatTimeDomainData(eb);const step=ac.sampleRate*.005|0,n=eb.length/step|0,e=new Float32Array(n);let m=0;
+setInterval(()=>listen(),40);let heard=0;function listen(){if(!ear||tapNode||clock()-heard<.035)return;heard=clock();ear.getFloatTimeDomainData(eb);const step=ac.sampleRate*.005|0,n=eb.length/step|0,e=new Float32Array(n);let m=0;
  for(let i=0;i<n;i++){let p=0;for(let j=i*step;j<(i+1)*step;j++)p=Math.max(p,Math.abs(eb[j]));e[i]=p;if(p>e[m])m=i}
- const mid=e.slice().sort()[n>>1];floor+=(Math.min(mid,floor*3+.001)-floor)*.04;
+ $('hear').style.setProperty('--lv',cl(e[m]*7).toFixed(2));const mid=e.slice().sort()[n>>1];floor+=(Math.min(mid,floor*3+.001)-floor)*.04;
  if(clock()<quiet||m<4||m>n-11||e[m]<Math.max(.025,floor*5))return;
  const avg=(a,b)=>{let s=0;for(let i=a;i<b;i++)s+=e[i];return s/(b-a)};
- if(avg(Math.max(0,m-10),m-2)<e[m]*.22&&avg(m+7,m+11)<e[m]*.42){quiet=clock()+1.1;flip()}}
-function hearing(s){if(!s.getAudioTracks().length)return false;audio();const a=ac.createMediaStreamSource(s),f=ac.createBiquadFilter();f.type='highpass';f.frequency.value=1600;ear=ac.createAnalyser();ear.fftSize=8192;ear.smoothingTimeConstant=0;eb=new Float32Array(8192);a.connect(f);f.connect(ear);ew=a;return true}
+ if(avg(Math.max(0,m-10),m-2)<e[m]*.22&&avg(m+7,m+11)<e[m]*.42){quiet=clock()+1.1;if(ph==='go')flip()}}
+// the same test, fed by the audio thread, so no snap is lost while the phone is busy
+let env=[],since=0,tapNode=null;function feed(p){env.push(p);if(env.length>60)env.shift();if(++since%6===0&&env.length>30){const mid=env.slice().sort((a,b)=>a-b)[env.length>>1];floor+=(Math.min(mid,floor*3+.001)-floor)*.06}
+ const m=env.length-12,e=env[m];if(m<11||clock()<quiet||e<Math.max(.025,floor*5))return;for(let i=m-4;i<=m+4;i++)if(env[i]>e)return;const avg=(a,b)=>{let s=0;for(let i=a;i<b;i++)s+=env[i];return s/(b-a)};
+ if(avg(m-10,m-2)<e*.22&&avg(m+7,m+11)<e*.42){quiet=clock()+1.1;env=[];if(ph==='go')flip()}}
+const EAR='registerProcessor("ear",class extends AudioWorkletProcessor{constructor(){super();this.p=0;this.n=0;this.o=[]}process(i){const c=i[0][0];if(c)for(let k=0;k<c.length;k++){const a=Math.abs(c[k]);if(a>this.p)this.p=a;if(++this.n>=sampleRate*.005){this.o.push(this.p);this.p=0;this.n=0;if(this.o.length>5){this.port.postMessage(this.o);this.o=[]}}}return true}})';
+async function tapIn(from){try{if(!ac.audioWorklet)return;if(!ac.earIn){await ac.audioWorklet.addModule(URL.createObjectURL(new Blob([EAR],{type:'text/javascript'})));ac.earIn=true}const n=new AudioWorkletNode(ac,'ear',{numberOfOutputs:0});env=[];n.port.onmessage=e=>{if(tapNode!==n)return;let m=0;for(const p of e.data){if(p>m)m=p;feed(p)}$('hear').style.setProperty('--lv',cl(m*7).toFixed(2))};from.connect(n);tapNode=n}catch(e){console.warn(e)}}
+function hearing(s){if(!s.getAudioTracks().length)return false;audio();const a=ac.createMediaStreamSource(s),f=ac.createBiquadFilter();f.type='highpass';f.frequency.value=1600;ear=ac.createAnalyser();ear.fftSize=16384;ear.smoothingTimeConstant=0;eb=new Float32Array(16384);a.connect(f);f.connect(ear);tapNode=null;tapIn(f);ew=a;return true}
 
 // ---- the camera changes its brightness when you walk in, so compare the room it can still see with the saved one
 const small=mkc(),fx=small.getContext('2d',{willReadFrequently:true}),was=new Float32Array(2560*3),conf=new Uint8Array(2560);small.width=64;small.height=40;let avg=0,seenN=0,off=0,told=0,dark=false;
@@ -165,16 +179,30 @@ function keep(a,k){for(let i=0;i<2560;i++){const all=k>.9,free=all||open(i);if(a
 // ---- a small AI model redraws the wall behind the person from one picture, so nobody has to leave or hold still for a scan
 let brain=null,brainOk=false,brainBad='',pct=0,job=0,painting=false,want=false,kind='',calmN=0,staleN=0,shotA=null,lastA=null;
 const cap=mkc(),in256=mkc(),B=256;in256.width=in256.height=B;
-function wake(){if(brain||brainBad)return;try{brain=new Worker('brain.js?v=4')}catch(e){brainBad=String(e);return}brain.onerror=e=>{brainBad=String(e.message||'worker');want=painting=false};brain.onmessage=({data:d})=>{if(d.ack)busy=Math.max(0,busy-1);else if(d.dbg)(window.DBG=window.DBG||[]).push(d.dbg);else if(d.progress!==undefined)pct=d.progress;else if(d.ready)brainOk=true;else if(d.error){if(d.id===undefined)brainBad=d.error;console.warn(d.error);painting=want=false;if(d.id!==undefined)brainBad=d.error}else if(d.id===job)painted(d)}}
+function wake(){if(brain||brainBad)return;try{brain=new Worker('brain.js?v=8')}catch(e){brainBad=String(e);return}brain.onerror=e=>{brainBad=String(e.message||'worker');want=painting=false};brain.onmessage=({data:d})=>{if(d.settled){if(ph==='fit')go()}else if(d.ack)busy=Math.max(0,busy-1);else if(d.dbg)(window.DBG=window.DBG||[]).push(d.dbg);else if(d.progress!==undefined)pct=d.progress;else if(d.ready)brainOk=true;else if(d.error){if(d.id===undefined)brainBad=d.error;console.warn(d.error);painting=want=false;if(d.id!==undefined)brainBad=d.error}else if(d.id===job)painted(d)}}
 let paintAt=0,keyAt=0,busy=0;
 // one moment of the camera: all its pixels and where the person is
 function snap(img){const w=v.videoWidth,h=v.videoHeight;if(cap.width!==w||cap.height!==h){cap.width=w;cap.height=h}const c=cap.getContext('2d',{willReadFrequently:true});c.drawImage(img,0,0,w,h);const px=c.getImageData(0,0,w,h).data,x=in256.getContext('2d',{willReadFrequently:true});x.globalCompositeOperation='copy';x.drawImage(mk,0,0,B,B);const b=x.getImageData(0,0,B,B).data,mask=new Float32Array(B*B);for(let i=0;i<mask.length;i++)mask[i]=b[i*4+3]>38?1:0;return{w,h,px,mask}}
 const post=(o)=>brain.postMessage(o,[o.px.buffer,o.mask.buffer]);
-function paintRoom(img){if(!brainOk||painting)return;painting=true;job++;shotA=lastA&&lastA.slice();shotO=lastO;post({id:job,quick:want,...snap(img)})}
-function note(img){if(!brainOk||painting||busy>1||performance.now()-keyAt<350)return;busy++;keyAt=performance.now();post({id:job,key:true,...snap(img)})}
+function paintRoom(img){if(!brainOk||painting)return;painting=true;job++;shotA=lastA&&lastA.slice();shotO=lastO;post({id:job,quick:kind==='ai',...snap(img)})}
+function note(img){if(!brainOk||painting||busy>1||performance.now()-keyAt<(ph==='sway'?220:350)||ph==='fit')return;busy++;keyAt=performance.now();post({id:job,key:true,hold:true,...snap(img)})}
 function painted(d){if(!d.more){painting=false;paintAt=performance.now();window.PAINTMS=Math.round(d.ms)}window.LEFT=d.left;window.REAL=d.real;if(!camOn||hidden()&&d.more||!pl.length||d.w!==pl[0].w||d.h!==pl[0].h)return;
- gl.bindTexture(3553,pl[pi].t);gl.texImage2D(3553,0,6408,6408,5121,new ImageData(d.px,d.w,d.h));dirty=true;if(d.more)return;
- kind='ai';gain=[1,1,1];staleN=0;$('redo').textContent='Paint again';if(!ready){ready=true;chime(true)}if(!want&&$('say').textContent.startsWith('Painting'))say(d.left>.25?'Ready. Sway a little for a sharper wall, then '+(snaps?'snap':'tap Vanish'):'Ready. '+(snaps?'Snap your fingers':'Tap Vanish')),setTimeout(()=>!want&&!timer&&ready&&say(''),4000);if(want){want=false;say('');vanish(true)}}
+ gl.bindTexture(3553,pl[pi].t);gl.texImage2D(3553,0,6408,6408,5121,new ImageData(d.px,d.w,d.h));dirty=true;if(d.more)return;if(!d.quick){est=cl(d.ms/1000+.4,2,20);try{localStorage.setItem('invisible-paint',est.toFixed(1))}catch{}}
+ kind='ai';gain=[1,1,1];staleN=0;$('redo').textContent='Paint again';ready=true;if(want&&ph!=='still'&&ph!=='sway'&&ph!=='fit'){want=false;say('');vanish(true)}}
+// ---- tell the person exactly what is happening: hold still, sway, then snap
+let ph='',phT=0,phN=0,shakyT=0,est=6;try{est=cl(+localStorage.getItem('invisible-paint')||6,2,20)}catch{}
+const SWAY=8,q1=x=>document.querySelector(x),card=(num,part,a,b,bad)=>{const e=$('scan');e.hidden=false;e.className=bad?'bad':'';const T=(n,t)=>{if(n.textContent!==t)n.textContent=t};T(q1('#ring text'),num);q1('#ring .b').style.strokeDashoffset=195*(1-cl(part));T(q1('#scan strong'),a);T(q1('#scan span'),b)};
+const go=()=>{ph='go';$('scan').hidden=true;chime(true)};
+let stepAt=0;function steps(){const dt=Math.min(.7,clock()-stepAt);stepAt=clock();if(!camOn){$('scan').hidden=$('hear').hidden=true;return}
+ const moving=calmN===0;shakyT=moving?.5:Math.max(0,shakyT-dt);const bad=shakyT>0&&!hidden();
+ if(ready&&kind==='real')ph='go';else if(!ready){ph=force||brainBad||cover<=.02&&!painting?'':!brainOk?'load':'still';if(ph!=='still')phT=0}else if(ph==='still')ph='sway',phT=0,phN=0;
+ if(ph==='load')card(pct+'%',pct/100,'Getting ready','Only slow the first time');
+ else if(ph==='still'){if(painting)phT+=dt;const l=Math.ceil(est-phT);bad?card('!',1,'Hold the phone still','It is recording your room'):card(l>0?String(l):'…',phT/est,'Recording your room',l>0?'Hold the phone still':'Almost there, keep holding still')}
+ else if(ph==='sway'){if(!bad)phT+=dt;const l=Math.ceil(SWAY-phT);bad?card('!',phT/SWAY,'Phone moved','Keep the phone still, move only yourself'):card(String(Math.max(1,l)),phT/SWAY,phT%4<2?'← Lean left slowly':'Lean right slowly →','So I can see the wall behind you');if(phT>=SWAY)settle()}
+ else if(ph==='fit'){phT+=dt;card('…',phT/est,'Finishing the wall','Hold still for a moment');if(phT>25)go()}
+ else $('scan').hidden=true;
+ const h=$('hear'),show=ph==='go'&&!timer&&(clock()>quiet-.15||want);h.hidden=!show;if(show){const t=hidden()?(snaps?'Snap again to come back':'Tap Come back to return'):want?'Vanishing…':snaps?'Snap your fingers to vanish':'Tap Vanish to disappear';if(h.lastChild.textContent!==t)h.lastChild.textContent=t}}
+function settle(){ph='fit';phT=0;brain.postMessage({settle:true,id:job})}
 // has the phone moved (or the light changed a lot) since the room was painted?
 let lastO=null,shotO=null;function watch(a){const o=new Uint8Array(2560);for(let i=0;i<2560;i++)o[i]=open(i)?1:0;
  const cmp=(b,q)=>{let f=0,p=0,n=0;for(let i=0;i<2560;i++)if(o[i]&&q[i]){f+=a[i*4+1];p+=b[i*4+1];n++}if(n<150)return 0;const g=f/Math.max(1,p);let e=0;for(let i=0;i<2560;i++)if(o[i]&&q[i])e+=Math.min(60,Math.abs(a[i*4+1]-b[i*4+1]*g));return e/n};
@@ -182,7 +210,7 @@ let lastO=null,shotO=null;function watch(a){const o=new Uint8Array(2560);for(let
 
 // ---- every frame
 function measure(src){tx.globalCompositeOperation='copy';tx.drawImage(src,0,0,64,40);const a=tx.getImageData(0,0,64,40).data;let d=0,c=0;for(let i=0;i<2560;i++){const m=a[i*4+3]/255;d+=Math.abs(m-grid[i]);c+=m;grid[i]=m}cover=c/2560;const e=cl(d/Math.max(60,c)*3.2);move+=(e-move)*(e>move?.5:.1)}
-function step(dt){T+=dt;mixw=Math.min(1,mixw+dt*2);listen();
+function step(dt){T+=dt;steps();mixw=Math.min(1,mixw+dt*2);
  if(!camOn){if(demo>=0){demo+=dt;if(demo>2.6&&to>1)vanish(true);if(demo>7){demo=0;vanish(false);const n=(style+1)%3;old=style;style=n===2?0:n;mixw=1;ms.forEach((b,j)=>b.setAttribute('aria-pressed',style===j))}}
   person();put(tf,shot);const c=mk.getContext('2d');c.globalCompositeOperation='copy';c.drawImage(man,0,0,256,160);put(tm,man);measure(mk);soften()}
  else scan(dt);
@@ -200,7 +228,7 @@ let last=0,slow=0;function frame(n){const dt=cl((n-last)/1000,.001,.05);last=n;i
 let front=true,lock=null,clip=null,timer=0,stream=null,seg=null,mr=null,fresh=null,wait=0,empty=0,force=0,snaps=false;const alone=self===top;
 if(alone&&window.MediaRecorder&&cv.captureStream)$('rec').hidden=false;
 const LIB='https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation@0.1.1675465747/';
-function camStop(t){camOn=false;ready=want=painting=false;kind='';job++;stream?.getTracks().forEach(t=>t.stop());stream=null;ear=null;ew?.disconnect();lock?.release?.().catch(()=>{});lock=null;document.body.classList.remove('live');if(mr)mr.stop();$('keep').hidden=true;for(const i of['redo','turn','soon'])$(i).hidden=true;clearTimeout(timer);timer=0;L=to=1.25;label();size();say(t)}
+function camStop(t){camOn=false;ready=want=painting=false;kind=ph='';job++;stream?.getTracks().forEach(t=>t.stop());stream=null;ear=null;ew?.disconnect();lock?.release?.().catch(()=>{});lock=null;document.body.classList.remove('live');if(mr)mr.stop();$('keep').hidden=true;for(const i of['redo','turn','soon'])$(i).hidden=true;clearTimeout(timer);timer=0;L=to=1.25;label();size();say(t)}
 let alive=0;let loading=null;const load=()=>loading||(loading=(async()=>{await new Promise((y,n)=>{const s=document.createElement('script');s.src=LIB+'selfie_segmentation.js';s.crossOrigin='anonymous';s.onload=y;s.onerror=n;document.head.append(s)});const g=new SelfieSegmentation({locateFile:f=>LIB+f});g.onResults(seen);await g.initialize();seg=g})().catch(e=>{loading=null;throw e}));
 const start=async()=>{used=true;alive=0;style=old=2;mixw=1;ms.forEach((b,j)=>b.setAttribute('aria-pressed',j===2));if(!on)setSound(true);demo=-1;if(!navigator.mediaDevices?.getUserMedia)return say(isSecureContext?'This browser cannot use the camera. Open the link in Safari or Chrome.':'The camera needs a secure link that starts with https.');const vid={width:{ideal:1280},height:{ideal:720},facingMode:front?'user':'environment'};
  load().catch(()=>{});wake();try{say('Allow the camera and microphone');try{stream=await navigator.mediaDevices.getUserMedia({video:vid,audio:{echoCancellation:true,noiseSuppression:false,autoGainControl:false}})}catch{stream=await navigator.mediaDevices.getUserMedia({video:vid})}v.srcObject=stream;await v.play();awake();document.body.classList.add('live');snaps=hearing(stream)}catch{return camStop('No camera access. Allow it in the browser and try again.')}
@@ -213,16 +241,16 @@ $('soon').onclick=()=>{if(timer||!ready)return;let n=5;const tick=()=>{if(!n){ti
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&stream){v.play().catch(()=>{});awake()}});
 async function awake(){try{lock=await navigator.wakeLock?.request('screen')}catch{}}
 let vf=0;function count(mine){if(stream!==mine)return;vf++;v.requestVideoFrameCallback(()=>count(mine))}
-async function track(mine){let bad=0,did=-1,at=0;const can=!!v.requestVideoFrameCallback;if(can)count(mine);while(stream===mine){if(can&&vf===did&&performance.now()-at<150){await new Promise(r=>requestAnimationFrame(r));continue}did=vf;at=performance.now();try{await seg.send({image:v});bad=0}catch(e){if(++bad>20){console.warn(e);camStop('Body tracking stopped: '+String(e&&e.message||e).slice(0,90));return}}await new Promise(r=>requestAnimationFrame(r))}}
-function rescan(){brain?.postMessage({forget:true});ready=want=painting=false;kind='';job++;lastA=null;calmN=0;wait=empty=force=0;L=to=1.25;label();$('redo').textContent='Scan in 5 sec'}
+async function track(mine){let bad=0,did=-1,at=0;const can=!!v.requestVideoFrameCallback;if(can)count(mine);while(stream===mine){if(can&&vf===did&&performance.now()-at<150){await new Promise(r=>requestAnimationFrame(r));continue}did=vf;at=performance.now();if(hidden()&&L<-.1&&style===2)await new Promise(r=>setTimeout(r,140));try{await seg.send({image:v});bad=0}catch(e){if(++bad>20){console.warn(e);camStop('Body tracking stopped: '+String(e&&e.message||e).slice(0,90));return}}await new Promise(r=>requestAnimationFrame(r))}}
+function rescan(){brain?.postMessage({forget:true});ready=want=painting=false;kind='';ph='';phT=0;job++;lastA=null;calmN=0;wait=empty=force=0;L=to=1.25;label();$('redo').textContent='Scan in 5 sec'}
 $('redo').onclick=()=>{if(ready)rescan();else{force=5;label()}};
 function seen(r){alive++;if(!stream)return;if(!v.videoWidth)return;if(!camOn||pl[0].w!==v.videoWidth||pl[0].h!==v.videoHeight){const w=v.videoWidth,h=v.videoHeight;for(const f of pl){gl.deleteTexture(f.t);gl.deleteFramebuffer(f.f)}pl=[fbo(w,h),fbo(w,h)];camOn=true;size();for(const i of['redo','turn','soon'])$(i).hidden=false;rescan()}
  // picture and outline come from the same moment, so nothing lags behind
  put(tf,r.image);const c=mk.getContext('2d');c.globalCompositeOperation='destination-in';c.fillStyle='rgba(0,0,0,.6)';c.fillRect(0,0,256,160);c.globalCompositeOperation='source-over';c.drawImage(r.segmentationMask,0,0,256,160);put(tm,mk);measure(mk);soften();pic=light(r.image);
  if(!hidden()&&L>1.1){const moved=watch(pic),here=cover>.02;if(kind!=='real'&&calmN>1&&!want)note(r.image);if(kind==='real'){if(avg<14){const k=1/(++avg+1);study(k);keep(pic,k)}else{match(pic);if(off>12){kind='';ready=false}}}
-  if(here&&kind!=='real'&&(kind===''||moved||want&&staleN>0)&&(want||calmN>3&&performance.now()-paintAt>1500))paintRoom(r.image);else if(want&&kind&&ready&&!painting&&!moved){want=false;say('');vanish(true)}}fresh=dirty=true}let pic=null;
+  if(here&&kind!=='real'&&(kind===''||moved||want&&staleN>0)&&(want||calmN>3&&performance.now()-paintAt>1500))paintRoom(r.image);else if(want&&kind&&ready&&!painting&&!moved&&(ph==='go'||kind==='real')){want=false;say('');vanish(true)}}fresh=dirty=true}let pic=null;
 let scanAt=0;function scan(){if(ready)return;const now=performance.now(),dt=Math.min(.6,(now-scanAt)/1000);scanAt=now;wait+=dt;empty=cover<.012?empty+dt:0;if(force>0){force-=dt;say('Stay out of view. Scanning in '+Math.max(1,Math.ceil(force)));if(force<=0)force=-1}
- else if(force===0)say(dark&&wait<3?'Quite dark here. Another light will help':cover>.02||want?(brainBad?'Step out of view for a second so I can see the room':brainOk?'Painting the room behind you':'Loading '+pct+'%, only slow the first time'):empty>0?'Scanning the empty room':'Come into view')
+ else if(force===0)say(brainBad&&cover>.02?'Step out of view for a second so I can see the room':cover>.02||painting?'':empty>0?'Scanning the empty room':'Come into view')
  if(fresh&&(force===-1||wait>2.5&&empty>.8&&force===0)){gain=[1,1,1];avg=off=0;study(1);study(1);keep(pic,1);label();kind='real';ready=true;force=0;chime(true);$('redo').textContent='Scan again';say(snaps?'Room saved. Walk in and snap your fingers':'Room saved. Tap In 5 sec, then walk in');quiet=clock()+1.3;setTimeout(()=>ready&&!timer&&say(''),6500)}}
 $('rec').onclick=()=>{if(mr){mr.stop();return}audio();const s=cv.captureStream(60);tap.stream.getAudioTracks().forEach(t=>s.addTrack(t));
  const type=['video/mp4;codecs=avc1.640033,mp4a.40.2','video/mp4','video/webm'].find(t=>MediaRecorder.isTypeSupported(t)),parts=[];mr=new MediaRecorder(s,{mimeType:type,videoBitsPerSecond:16e6});
