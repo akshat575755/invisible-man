@@ -43,7 +43,7 @@ MODES.strings = (() => {
       ...INST.map(k => ({ t: k, on: inst === k, f() { inst = k; if (!song) L.slice(0, 6).forEach((s, i) => { Snd.live && ring(s, .6, Snd.now + i * .07); later(Snd.now + i * .07, () => buzz(s, .6)); }); } })),
       ...(song ? [] : [...Object.keys(SCALES).map(k => ({ t: k, on: Snd.scale === k, f() { Snd.scale = k; } })), { t: Snd.beat ? 'Stop beat' : 'Add beat', on: Snd.beat, f() { Snd.unlock(); Snd.beat = !Snd.beat; rec = 0; loop = []; if (Snd.beat) say('Play along. Whatever you strum keeps repeating.'); } }])],
     hello() { if (!song) L.slice(0, 6).forEach((s, i) => { const t = Snd.now + .05 + i * .08; ring(s, .7, t); later(t, () => buzz(s, .7)); }); },
-    load, back, goal: () => song && song.map.get(song.s.notes[song.i].m),
+    empty() { back(); inst = 'Guitar'; L = []; mine = null; loop = []; rec = 0; hint = 0; Snd.beat = false; pend.clear(); pair = null; say(''); }, load, back, goal: () => song && song.map.get(song.s.notes[song.i].m),
     down(p) {
       if (song) { if (song.play || two(p)) tap(p); return; }
       if (two(p)) { const d = downs(p.kind); if (d.length === 2) pair = { a: d[0], b: d[1] }; else if (d.length === 1) tap(p); return; }
@@ -69,8 +69,10 @@ MODES.strings = (() => {
       } else if (song && song.play) { c.fillStyle = '#fff6dd'; c.textAlign = 'center'; c.font = '700 20px Mukta, sans-serif'; c.fillText(`${song.i} of ${song.s.notes.length}`, S.cx, S.cy + S.m * .5); }
       const cur = []; if (pair) cur.push([pair.a.x, pair.a.y, pair.b.x, pair.b.y]); for (const [id, s] of pend) { const p = P.get(id); if (p) cur.push([s.x, s.y, p.x, p.y]); }
       for (const q of cur) { const d = deg(U(q[0], q[1]), U(q[2], q[3])); if (this.ld !== d) { this.ld = d; Snd.note(d, .16, inst); } line(...q, .12, t * 60, .5, HUE[d % 7], 7 - d * .3); } if (!cur.length) this.ld = -1;
-      if (!L.length && !cur.length && !song) {    // empty guitar: two ghost fingers show the move
-        hint += dt; const u = (hint % 2.4) / 2.4, e = clamp(u * 1.7, 0, 1), k = S.m * (.05 + .33 * e * e * (3 - 2 * e)); line(S.cx - k, S.cy + 8, S.cx + k, S.cy - 8, .1, t * 50, .5, '#ffb02e', 5, .75); c.globalAlpha = .55; c.fillStyle = '#fff'; for (const x of [-k, k]) { c.beginPath(); c.arc(S.cx + x, S.cy - Math.sign(x) * 8, 24, 0, TAU); c.fill(); } c.globalAlpha = 1; c.textAlign = 'center'; c.fillStyle = '#fff6dd'; c.font = `400 ${clamp(S.m * .075, 24, 40)}px "Rozha One", serif`; c.fillText(Hand.on ? 'Pinch and pull a string' : matchMedia('(pointer:coarse)').matches || window.FILM ? 'Pull with two fingers' : 'Drag to pull a string', S.cx, S.cy + S.m * .2);
+      if (!L.length && !cur.length && !song) {    // empty guitar: a preview of two fingers making four strings, then playing them
+        hint += dt; const T = hint % 7.2, rows = [[-.36, -.2, .38, -.24], [-.32, -.08, .32, -.12], [-.28, .04, .26, 0], [-.24, .16, .18, .12]], dot = (x, y) => { c.globalAlpha = .28; c.fillStyle = '#fff'; c.beginPath(); c.arc(x, y, 30, 0, TAU); c.fill(); c.globalAlpha = .95; c.beginPath(); c.arc(x, y, 14, 0, TAU); c.fill(); c.globalAlpha = 1; }, sy = T > 4.7 && T < 5.7 ? lerp(-.32, .24, (T - 4.7)) : null, fade = clamp((7.2 - T) / .5, 0, 1);
+        rows.forEach((r, i) => { const u = clamp((T - .3 - i * 1.05) / .8, 0, 1); if (u <= 0) return; const e = .1 + .9 * u * u * (3 - 2 * u), mx = (r[0] + r[2]) / 2, my = (r[1] + r[3]) / 2, x1 = X([mx + (r[0] - mx) * e, 0]), y1 = Y([0, my + (r[1] - my) * e]), x2 = X([mx + (r[2] - mx) * e, 0]), y2 = Y([0, my + (r[3] - my) * e]), hit = T - 4.7 - (my + .32) / .56; line(x1, y1, x2, y2, hit > 0 ? Math.exp(-hit * 2.5) * .8 : .05, t * 50, .5, HUE[i], 7 - i, .75 * fade); if (u < 1) { dot(x1, y1); dot(x2, y2); } });
+        if (sy !== null) dot(X([.02, 0]), Y([0, sy])); c.textAlign = 'center'; c.fillStyle = '#fff6dd'; c.font = `400 ${clamp(S.m * .072, 22, 40)}px "Rozha One", serif`; const touch = matchMedia('(pointer:coarse)').matches || window.FILM; c.fillText(T > 4.6 ? 'Then swipe to play them' : touch ? 'Pull with two fingers,' : 'Drag to pull a string,', S.cx, S.cy + S.m * .32); if (T <= 4.6) c.fillText('make as many as you like', S.cx, S.cy + S.m * .32 + clamp(S.m * .08, 25, 44));
       }
     },
     info: () => ({ strings: L.length, loop: loop.length, song: song && song.s.name, i: song && song.i, cur: song && song.cur })

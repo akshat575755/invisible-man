@@ -39,6 +39,7 @@ if ($('start')) {
   $('go').onclick = () => wake(() => { if (Snd.live) mode.hello && mode.hello(); }); $('goSong').onclick = () => wake(() => { openSongs(); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && Snd.c) Snd.c.resume().catch(() => {}); });
 }
+if ($('hand')) $('hand').onclick = () => { Snd.unlock(); mode.empty(); tools(); };
 let last = 0; function frame(now) { requestAnimationFrame(frame); const dt = Math.min(.034, (now - last) / 1000); last = now; if ($('start') && $('start').hidden && !document.hidden && !Snd.live) { quiet += dt; if (quiet > 2.5) { quiet = 0; $('go').textContent = 'Turn sound on'; $('start').hidden = false; } } else quiet = 0; if (window.HOLD || (filmV && $('film').open)) return; S.t += dt; tick(dt); }
 function tick(dt) { Hand.tick(); ctx.setTransform(S.d, 0, 0, S.d, 0, 0); ctx.clearRect(0, 0, S.w, S.h); mode.frame(dt, S.t); Hand.draw(); }
 requestAnimationFrame(frame);
