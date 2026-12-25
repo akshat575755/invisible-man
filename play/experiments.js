@@ -1,0 +1,7 @@
+// The feed. To add an experiment: put its preview (4:5 .mp4 and .jpg, same name) in this folder and add one line at the top.
+const EXPERIMENTS = [
+  { no: 5, clip: 'garden', name: 'Singing garden', line: 'Tap to plant a flower. Every flower sings.', go: '../singing-garden/', bg: '#a3356f', ink: '#fff3dc' },
+  { no: 3, clip: 'guitar', name: 'Guitar in the air', line: 'Pull strings with two fingers, then play them.', go: '../air-strings/', bg: '#0c6f66', ink: '#fff6dd' },
+  { no: 2, clip: 'invisible', name: 'Invisible you', line: 'Snap your fingers and vanish on camera.', go: '../', bg: '#ff6a3d', ink: '#2b1030' },
+  { no: 1, clip: 'mishti', name: 'Mishti ki masti', line: 'Make her jump on ice, fire and into Santa.', go: 'https://akshat575755.github.io/mishti-ki-masti/', bg: '#2f7fb5', ink: '#ffffff' }
+];

@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Akshat's experiments</title>
+<meta name="description" content="Code that plays with you. Scroll through every experiment, then tap one to play it. Nothing to install.">
+<meta property="og:type" content="website"><meta property="og:title" content="Akshat's experiments: tap one and play"><meta property="og:description" content="Code that plays with you. A guitar in the air, a singing garden and more. Nothing to install."><meta property="og:url" content="https://akshat575755.github.io/invisible-man/play/"><meta property="og:image" content="https://akshat575755.github.io/invisible-man/play/share.jpg"><meta name="twitter:card" content="summary_large_image">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#2b1638">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Outfit:wght@500;700&display=swap">
+<style>
+:root{--plum:#2b1638;--sun:#ffc22e;--pink:#ff4f86;--sky:#35d0e8;--ink:#fff6e6}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+html{background:var(--plum);-webkit-text-size-adjust:100%}
+body{color:var(--ink);font:500 18px/1.35 Outfit,system-ui,sans-serif;padding-bottom:calc(30px + env(safe-area-inset-bottom))}
+header{display:flex;align-items:center;gap:14px;max-width:1240px;margin:0 auto;padding:22px 18px 18px}
+header svg{width:74px;height:74px;flex:none}h1{font:400 clamp(29px,8.2vw,46px)/1 "Lilita One",system-ui,sans-serif}header p{margin-top:5px}
+main{display:grid;gap:18px;padding:0 14px;max-width:1240px;margin:0 auto;grid-template-columns:minmax(0,1fr)}
+a.card{display:block;position:relative;border-radius:28px;overflow:hidden;text-decoration:none;color:var(--k);background:var(--b);transition:transform .16s}
+a.card:active{transform:scale(.975)}a:focus-visible{outline:4px solid var(--sun);outline-offset:3px}
+.view{display:block;aspect-ratio:576/656;overflow:hidden;background:#0003}.view video{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 50%}
+.foot{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;align-items:center;padding:15px 18px 19px}
+.foot b{font:400 31px/1.02 "Lilita One",system-ui,sans-serif;display:block}.foot small{font-size:17px;display:block;margin-top:5px}
+.play{display:grid;place-items:center;width:62px;height:62px;border-radius:50%;background:var(--k)}.play svg{width:26px;height:26px;margin-left:5px;fill:var(--b)}
+.view{position:relative}.tag{position:absolute;right:14px;bottom:14px;background:var(--sun);color:var(--plum);font-weight:700;font-size:15px;line-height:1;padding:9px 13px;border-radius:20px}
+footer{max-width:1240px;margin:26px auto 0;padding:0 18px;text-align:center;font-size:19px}footer a{display:inline-block;margin-top:12px;background:var(--sun);color:var(--plum);font-weight:700;text-decoration:none;padding:16px 26px;border-radius:30px}
+@media(min-width:640px){main{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(min-width:1000px){main{grid-template-columns:repeat(4,minmax(0,1fr))}.foot b{font-size:27px}.foot small{font-size:16px}.play{width:54px;height:54px}.play svg{width:22px;height:22px}}
+</style>
+</head>
+<body>
+<header>
+<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="50" fill="#ffc22e"/><circle cx="50" cy="50" r="42" fill="#2b1638"/><path d="M34 34 17 50l17 16" fill="none" stroke="#ff4f86" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/><path d="m66 34 17 16-17 16" fill="none" stroke="#35d0e8" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/><path d="M57 18 36 54h12l-6 28 23-38H53z" fill="#ffc22e"/></svg>
+<div><h1>Akshat's experiments</h1><p>Scroll, tap one, and play.</p></div>
+</header>
+<main id="feed"></main>
+<footer><p>Agla kya banau?</p><a href="https://www.instagram.com/akshat.experiments/">Tell me on Instagram</a></footer>
+<script src="experiments.js"></script>
+<script>{
+  const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x) e.textContent = x; return e; }, still = matchMedia('(prefers-reduced-motion:reduce)').matches;
+  // only the preview you are looking at plays; the rest wait, so the page stays light
+  const eye = new IntersectionObserver(l => { for (const e of l) { const v = e.target; if (e.isIntersecting && e.intersectionRatio > .45 && !still) v.play().catch(() => {}); else v.pause(); } }, { threshold: [0, .45, .8] });
+  document.getElementById('feed').append(...EXPERIMENTS.map((x, i) => {
+    const a = el('a', 'card'), view = el('span', 'view'), v = el('video'), foot = el('span', 'foot'), t = el('span'), p = el('span', 'play');
+    a.href = x.go; a.style.setProperty('--b', x.bg); a.style.setProperty('--k', x.ink); a.setAttribute('aria-label', `Play ${x.name}. ${x.line}`);
+    v.muted = v.defaultMuted = v.loop = v.playsInline = true; v.setAttribute('playsinline', ''); v.setAttribute('muted', ''); v.preload = i ? 'none' : 'auto'; v.poster = x.clip + '.jpg'; v.src = x.clip + '.mp4'; v.setAttribute('aria-hidden', 'true');
+    t.append(el('b', '', x.name), el('small', '', x.line)); p.innerHTML = '<svg viewBox="0 0 24 24"><path d="M5 2.6v18.8a1.4 1.4 0 0 0 2.1 1.2l15.4-9.4a1.4 1.4 0 0 0 0-2.4L7.100 1.400A1.4 1.4 0 0 0 5 2.6z"/></svg>'; view.append(v); foot.append(t, p); a.append(view, foot); if (!i) view.append(el('span', 'tag', 'New')); eye.observe(v); return a;
+  }));
+}</script>
+</body>
+</html>
