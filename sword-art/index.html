@@ -39,6 +39,9 @@ dialog .x{position:absolute;right:12px;top:12px;background:#fff6dd;color:#032425
 #list{display:grid;gap:6px}#list button{display:flex;justify-content:space-between;align-items:center;gap:10px;background:#0b4a48;color:#fff6dd;border-radius:14px;min-height:50px;text-align:left}#list small{font:500 14px/1.1 Mukta,sans-serif;color:#ffd58a;text-align:right}
 #film video{display:block;width:auto;height:auto;max-width:100%;max-height:calc(86dvh - 90px);margin:10px auto 0;border-radius:14px}
 #nameBox{background:#24060d}#nameBox form{display:flex;gap:8px;margin-top:10px}#nameBox input{flex:1;min-width:0;min-height:48px;border:0;border-radius:14px;padding:0 14px;font:700 18px Mukta,sans-serif;background:#fff4dc;color:#24060d}#nameBox form button{background:#ffc247;color:#24060d}
+#start{position:fixed;inset:0;z-index:5;background:#ffb02e;color:#032425;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:14px;padding:28px max(28px,calc(50vw - 230px))}
+#start b{font:400 clamp(56px,17vw,92px)/.95 "Rozha One",Georgia,serif}#start p{font-size:20px;max-width:22em;margin-bottom:10px}
+#start button{width:100%;min-height:64px;font-size:20px;border-radius:32px;background:#032425;color:#fff6dd}#start #goSong{background:#fff6dd;color:#032425}
 @media(max-width:620px){#banner{margin-left:0}#tools{gap:7px}}
 @media(max-height:560px){#banner{display:none}}
 </style>
@@ -53,6 +56,6 @@ dialog .x{position:absolute;right:12px;top:12px;background:#fff6dd;color:#032425
 <input type="file" id="file" accept="image/*" hidden>
 <dialog id="nameBox"><button class="x" data-x>Close</button><h2>Write it in swords</h2><p>A name or a few short words, in English or Hindi.</p><form><input id="word" maxlength="28" autocomplete="off" aria-label="Name or words" placeholder="Your name"><button>Make it</button></form></dialog>
 <script>window.HAND = "../jarvis/models/hand_landmarker.task";</script>
-<script src="core.js?v=1"></script><script src="sound.js?v=1"></script><script src="pictures.js?v=1"></script><script src="swords.js?v=1"></script><script src="main.js?v=1"></script>
+<script src="core.js?v=2"></script><script src="sound.js?v=2"></script><script src="pictures.js?v=2"></script><script src="swords.js?v=2"></script><script src="main.js?v=2"></script>
 </body>
 </html>

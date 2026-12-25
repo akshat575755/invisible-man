@@ -24,6 +24,12 @@ cv.addEventListener('pointerdown', e => { Snd.unlock(); try { cv.setPointerCaptu
 cv.addEventListener('pointermove', e => { const l = e.getCoalescedEvents ? e.getCoalescedEvents() : []; for (const q of l.length ? l : [e]) put(e.pointerId, q.clientX, q.clientY, e.pointerType === 'mouse' ? !!e.buttons : true, e.pointerType); });
 for (const n of ['pointerup', 'pointercancel']) cv.addEventListener(n, e => { if (e.pointerType === 'mouse' && n === 'pointerup') put(e.pointerId, e.clientX, e.clientY, false, 'mouse'); else drop(e.pointerId); });
 cv.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') drop(e.pointerId); });
+// a swipe that begins on the banner or a button still reaches the stage; a plain tap still presses the button
+let slip = null;
+document.addEventListener('pointerdown', e => { slip = e.target !== cv && e.target.closest && e.target.closest('#banner,#tools') ? { id: e.pointerId, x: e.clientX, y: e.clientY, on: false } : null; }, true);
+document.addEventListener('pointermove', e => { if (!slip || e.pointerId !== slip.id || (e.pointerType === 'mouse' && !e.buttons)) return; if (!slip.on && Math.hypot(e.clientX - slip.x, e.clientY - slip.y) > 14) { slip.on = true; put(slip.id, slip.x, slip.y, true, e.pointerType); } if (slip.on) put(slip.id, e.clientX, e.clientY, true, e.pointerType); }, true);
+for (const n of ['pointerup', 'pointercancel']) document.addEventListener(n, e => { if (slip && slip.on && e.pointerId === slip.id) { drop(slip.id); const s = slip; setTimeout(() => { if (slip === s) slip = null; }, 350); } }, true);
+document.addEventListener('click', e => { if (slip && slip.on) { e.preventDefault(); e.stopPropagation(); slip = null; } }, true);
 document.addEventListener('contextmenu', e => e.preventDefault()); document.addEventListener('touchmove', e => { if (!e.target.closest || !e.target.closest('dialog')) e.preventDefault(); }, { passive: false });
 
 // ---- hand tracking: pinch thumb and index finger to "press"

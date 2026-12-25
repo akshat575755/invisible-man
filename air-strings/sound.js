@@ -3,6 +3,7 @@ const SCALES = { Happy: [0, 2, 4, 7, 9], Dreamy: [0, 3, 5, 7, 10], Mystic: [0, 1
 const Snd = {
   c: null, scale: 'Happy', root: 50, bufs: {}, beat: false, bpm: 104, next: 0, step: 0,
   unlock() {
+    try { if (navigator.audioSession && navigator.audioSession.type !== 'playback' && !(window.Hand && Hand.on)) navigator.audioSession.type = 'playback'; } catch {}      // iPhone: play even in silent mode
     if (!this.c) {
       const A = window.AudioContext || window.webkitAudioContext; if (!A) return; const c = this.c = new A();
       const comp = c.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 5; this.out = c.createGain(); this.out.gain.value = .85; this.out.connect(comp); comp.connect(c.destination);

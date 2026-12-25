@@ -38,9 +38,11 @@ MODES.strings = (() => {
     title: 'Air strings', how: () => song ? (song.play ? `${song.s.name}: hit each glowing string and you are playing it.` : `Now playing ${song.s.name}. Sing along, or play it yourself.`) : Hand.on ? 'Pinch, pull and let go to hang a string. Open your hand and strum.' : matchMedia('(pointer:coarse)').matches ? 'Pull a string with two fingers. Swipe one finger to play. Or pick a ready song.' : 'Drag to hang a string. Move across the strings to play. Or pick a ready song.',
     enter() { rec = 0; }, leave() { Snd.beat = false; pend.clear(); pair = null; back(); },
     tools: () => [{ t: 'Songs', hot: true, f() { openSongs(); } },
+      ...(song ? [] : SONGS.slice(0, 1).map(q => ({ t: q.name, f() { load(q, false); } }))),
       ...(song ? [{ t: 'Listen', on: !song.play, f() { load(song.s, false); } }, { t: 'Play it myself', on: song.play, f() { load(song.s, true); } }, { t: 'My guitar', f: back }] : [{ t: 'Reset', f() { L = []; loop = []; rec = 0; hint = 0; } }, { t: 'Undo', f() { L.pop(); } }]),
       ...INST.map(k => ({ t: k, on: inst === k, f() { inst = k; if (!song) L.slice(0, 6).forEach((s, i) => { Snd.live && ring(s, .6, Snd.now + i * .07); later(Snd.now + i * .07, () => buzz(s, .6)); }); } })),
-      ...(song ? [] : [...Object.keys(SCALES).map(k => ({ t: k, on: Snd.scale === k, f() { Snd.scale = k; } })), { t: Snd.beat ? 'Stop loop' : 'Beat and loop', on: Snd.beat, f() { Snd.unlock(); Snd.beat = !Snd.beat; rec = 0; loop = []; if (Snd.beat) say('Play along. Whatever you strum keeps repeating.'); } }])],
+      ...(song ? [] : [...Object.keys(SCALES).map(k => ({ t: k, on: Snd.scale === k, f() { Snd.scale = k; } })), { t: Snd.beat ? 'Stop beat' : 'Add beat', on: Snd.beat, f() { Snd.unlock(); Snd.beat = !Snd.beat; rec = 0; loop = []; if (Snd.beat) say('Play along. Whatever you strum keeps repeating.'); } }])],
+    hello() { if (!song) L.slice(0, 6).forEach((s, i) => { const t = Snd.now + .05 + i * .08; ring(s, .7, t); later(t, () => buzz(s, .7)); }); },
     load, back, goal: () => song && song.map.get(song.s.notes[song.i].m),
     down(p) {
       if (song) { if (song.play || two(p)) tap(p); return; }
