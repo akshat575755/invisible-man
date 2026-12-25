@@ -25,7 +25,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 #cam{position:fixed;right:12px;top:14px;z-index:2}
 #msg{position:fixed;left:50%;top:46%;transform:translate(-50%,-50%);background:var(--dark);color:#fff4dc;border-radius:18px;padding:14px 20px;font-size:18px;text-align:center;width:max-content;max-width:86vw;pointer-events:none}
 [hidden]{display:none!important}
-@media(max-width:620px){header{text-align:left;padding-right:120px}#how{margin-left:0;font-size:16px}#tools button{padding:0 13px}}
+@media(max-width:620px){header{text-align:left;padding-right:16px}#how{margin-left:0;font-size:16px}#tools button{padding:0 13px}}
 #tools .hot{background:var(--ink);color:var(--dark)}
 #banner{display:flex;align-items:center;gap:12px;margin:10px auto 0;padding:6px 18px 6px 6px;border-radius:16px;background:var(--hot);color:var(--dark);text-align:left;min-height:64px}
 #banner video,dialog video{position:static;opacity:1;transform:none;filter:none}
@@ -47,16 +47,13 @@ dialog .x{position:absolute;right:12px;top:12px;background:#fff6dd;color:#032425
 </style>
 </head>
 <body data-m="strings">
-<video id="v" playsinline muted></video>
 <canvas id="gl"></canvas><canvas id="c"></canvas>
 <header><h1 id="title">Air strings</h1><p id="how"></p><button id="banner"><video src="demo.mp4" muted loop autoplay playsinline preload="metadata" aria-hidden="true"></video><span><b>Build your own guitar</b><span>Watch how it works</span></span></button></header>
-<button id="cam">Use my hand</button>
 <div id="tools"></div>
 <div id="msg" role="status" hidden></div>
 <div id="start"><b>Air strings</b><p>Pull strings with two fingers, build your own guitar, and play it. Sound on.</p><button id="go">Start playing</button><button id="goSong">Songs, like Jingle Bells</button></div>
 <dialog id="songs"><button class="x" data-x>Close</button><h2>Ready songs</h2><p>Listen and sing along, or play it on the strings yourself.</p><div id="list"></div></dialog>
 <dialog id="film"><button class="x" data-x>Close</button><h2>How to play</h2><video src="demo.mp4" controls playsinline preload="metadata"></video></dialog>
-<script>window.HAND = "../jarvis/models/hand_landmarker.task";</script>
-<script src="core.js?v=2"></script><script src="sound.js?v=2"></script><script src="songs.js?v=2"></script><script src="strings.js?v=2"></script><script src="main.js?v=2"></script>
+<script src="core.js?v=3"></script><script src="sound.js?v=3"></script><script src="songs.js?v=3"></script><script src="strings.js?v=3"></script><script src="main.js?v=3"></script>
 </body>
 </html>

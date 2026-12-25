@@ -2,7 +2,7 @@ function tools() { const l = mode.tools(); $('tools').replaceChildren(...l.map(o
 function open_(n) { if (mode) { for (const id of [...P.keys()]) drop(id); mode.leave && mode.leave(); } mode = MODES[n]; document.body.dataset.m = n; $('title').textContent = mode.title; say(''); resize(); mode.enter && mode.enter(); tools(); document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-pressed', b.dataset.go === n)); }
 for (const m of Object.values(MODES)) m.camera = tools;
 document.querySelectorAll('nav button').forEach(b => b.onclick = () => { Snd.unlock(); open_(b.dataset.go); });
-$('cam').onclick = async () => { await Hand.start(); tools(); };
+if ($('cam')) $('cam').onclick = async () => { await Hand.start(); tools(); };
 for (const e of ['touchend', 'click', 'keydown']) document.addEventListener(e, () => Snd.unlock(), { passive: true });
 document.addEventListener('visibilitychange', () => { if (document.hidden && Hand.on) Hand.stop(); });
 
