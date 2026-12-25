@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Air strings</title>
+<meta name="description" content="Pull strings on the screen with two fingers, build your own guitar, then strum it or play along with 13 ready songs.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rozha+One&family=Mukta:wght@500;700;800&display=swap">
+<style>
+:root{--bg:#6d1022;--bg2:#2c0510;--ink:#fff4dc;--hot:#ffc247;--dark:#24060d}
+body[data-m=strings]{--bg:#07615a;--bg2:#032b2c;--ink:#fff6dd;--hot:#ffb02e;--dark:#032425}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;overscroll-behavior:none}
+body{background:radial-gradient(circle at 50% 44%,var(--bg),var(--bg2) 95%);color:var(--ink);font:500 16px/1.3 Mukta,system-ui,sans-serif;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+video{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1);opacity:0}
+.cam video{opacity:.5;filter:saturate(.5) brightness(.8)}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+header{position:fixed;left:0;right:0;top:0;padding:14px 16px 0;pointer-events:none;text-align:center}
+h1{font:400 clamp(28px,6.4vw,46px)/1.02 "Rozha One",Georgia,serif}
+#how{margin:4px auto 0;max-width:34em;font-size:17px;text-wrap:balance}
+#tools{position:fixed;left:0;right:0;bottom:calc(18px + env(safe-area-inset-bottom));display:flex;gap:8px;justify-content:center;flex-wrap:wrap;padding:0 10px;pointer-events:none}
+button{pointer-events:auto;font:700 16px/1 Mukta,system-ui,sans-serif;color:var(--ink);background:color-mix(in srgb,var(--bg2) 72%,transparent);border:0;border-radius:22px;min-height:44px;padding:0 16px;cursor:pointer;touch-action:manipulation}
+button[aria-pressed=true]{background:var(--hot);color:var(--dark)}
+button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+#cam{position:fixed;right:12px;top:14px;z-index:2}
+#msg{position:fixed;left:50%;top:46%;transform:translate(-50%,-50%);background:var(--dark);color:#fff4dc;border-radius:18px;padding:14px 20px;font-size:18px;text-align:center;width:max-content;max-width:86vw;pointer-events:none}
+[hidden]{display:none!important}
+@media(max-width:620px){header{text-align:left;padding-right:120px}#how{margin-left:0;font-size:16px}#tools button{padding:0 13px}}
+#tools .hot{background:var(--ink);color:var(--dark)}
+#banner{display:flex;align-items:center;gap:12px;margin:10px auto 0;padding:6px 18px 6px 6px;border-radius:16px;background:var(--hot);color:var(--dark);text-align:left;min-height:64px}
+#banner video,dialog video{position:static;opacity:1;transform:none;filter:none}
+#banner video{width:46px;height:60px;object-fit:cover;object-position:50% 45%;border-radius:11px;background:#032425}
+#banner b{display:block;font-size:17px;line-height:1.15}#banner span span{font-weight:500;font-size:15px}
+body:not([data-m=strings]) #banner{display:none}
+dialog{margin:auto;border:0;border-radius:22px;background:var(--dark);color:#fff6dd;padding:18px;width:min(440px,calc(100vw - 24px));max-height:min(86dvh,760px);touch-action:pan-y;overscroll-behavior:contain}
+dialog::backdrop{background:rgba(0,0,0,.6)}
+dialog h2{font:400 28px/1.1 "Rozha One",Georgia,serif;margin:0 90px 8px 0;min-height:44px;display:flex;align-items:center}dialog p{margin-bottom:12px;max-width:34em}
+dialog .x{position:absolute;right:12px;top:12px;background:#fff6dd;color:#032425}
+#list{display:grid;gap:6px}#list button{display:flex;justify-content:space-between;align-items:center;gap:10px;background:#0b4a48;color:#fff6dd;border-radius:14px;min-height:50px;text-align:left}#list small{font:500 14px/1.1 Mukta,sans-serif;color:#ffd58a;text-align:right}
+#film video{display:block;width:auto;height:auto;max-width:100%;max-height:calc(86dvh - 90px);margin:10px auto 0;border-radius:14px}
+#nameBox{background:#24060d}#nameBox form{display:flex;gap:8px;margin-top:10px}#nameBox input{flex:1;min-width:0;min-height:48px;border:0;border-radius:14px;padding:0 14px;font:700 18px Mukta,sans-serif;background:#fff4dc;color:#24060d}#nameBox form button{background:#ffc247;color:#24060d}
+@media(max-width:620px){#banner{margin-left:0}#tools{gap:7px}}
+@media(max-height:560px){#banner{display:none}}
+</style>
+</head>
+<body data-m="strings">
+<video id="v" playsinline muted></video>
+<canvas id="gl"></canvas><canvas id="c"></canvas>
+<header><h1 id="title">Air strings</h1><p id="how"></p><button id="banner"><video src="demo.mp4" muted loop autoplay playsinline preload="metadata" aria-hidden="true"></video><span><b>Build your own guitar</b><span>Watch how it works</span></span></button></header>
+<button id="cam">Use my hand</button>
+<div id="tools"></div>
+<div id="msg" role="status" hidden></div>
+<dialog id="songs"><button class="x" data-x>Close</button><h2>Ready songs</h2><p>Listen and sing along, or play it on the strings yourself.</p><div id="list"></div></dialog>
+<dialog id="film"><button class="x" data-x>Close</button><h2>How to play</h2><video src="demo.mp4" controls playsinline preload="metadata"></video></dialog>
+<script>window.HAND = "../jarvis/models/hand_landmarker.task";</script>
+<script src="core.js?v=1"></script><script src="sound.js?v=1"></script><script src="songs.js?v=1"></script><script src="strings.js?v=1"></script><script src="main.js?v=1"></script>
+</body>
+</html>

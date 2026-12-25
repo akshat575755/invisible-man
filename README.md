@@ -1,1 +1,5 @@
 # invisible-man
+## More experiments
+
+- [Air strings](air-strings/): pull strings with two fingers, build a guitar, play ready songs.
+- [Sword art](sword-art/): thousands of swords become pictures, your photo or your name.
