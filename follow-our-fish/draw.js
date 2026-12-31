@@ -1,0 +1,28 @@
+let DP,FG;const small=S=>{const c=document.createElement('canvas');c.width=c.height=S;return c};
+const cv=document.getElementById('c'),e=cv.getContext('2d',{alpha:false});e.imageSmoothingQuality='high';
+const rg=(o,x,y,r0,r1,s)=>{const g=o.createRadialGradient(x,y,r0,x,y,r1);s.forEach(q=>g.addColorStop(q[0],q[1]));return g},lg=(o,a,b,c,d,s)=>{const g=o.createLinearGradient(a,b,c,d);s.forEach(q=>g.addColorStop(q[0],q[1]));return g};
+// tileable water light
+const CA=(()=>{const S=512,c=small(S),o=c.getContext('2d'),im=o.createImageData(S,S),w=TAU/S;for(let y=0;y<S;y++)for(let x=0;x<S;x++){let X=x*w,Y=y*w,v=0;for(let i=1;i<4;i++){const a=X+sin(Y*(i+1)+i*1.7)*.42/i+sin(X*2+i)*.2,b=Y+cos(X*(i+1)+i*2.3)*.42/i;v+=abs(sin(a*(i+1)+cos(b*(i+2)))+cos(b*(i+1)+i))*.5/i}const l=cl(1-v*1.15)**3.2;const p=(y*S+x)*4;im.data[p]=190;im.data[p+1]=255;im.data[p+2]=240;im.data[p+3]=l*255}o.putImageData(im,0,0);return c})();
+// soft clouds for the faint surface reflection
+const CLD=(()=>{const S=256,c=small(S),o=c.getContext('2d'),im=o.createImageData(S,S),w=TAU/S;for(let y=0;y<S;y++)for(let x=0;x<S;x++){let v=0,X=x*w,Y=y*w;for(const[a,b,p,q]of[[1,1,0,.5],[2,-1,1.3,.3],[-1,3,2.1,.22],[3,2,.7,.18],[4,-3,2.9,.12]])v+=sin(a*X+b*Y+p+sin(Y*b+X)*.8)*q;const g=cl(.5+v*.42)*255,p=(y*S+x)*4;im.data[p]=im.data[p+1]=im.data[p+2]=g;im.data[p+3]=255}o.putImageData(im,0,0);return c})();
+const back=x=>{x=cl(x);return 1+2.2*(x-1)**3+1.2*(x-1)**2};
+// round state, set by game.js
+let state='idle',pick=null,ansT=0,byeT=1e9,round=1;
+const chg=()=>state==='done'?sm((clip-ansT)/.4):1-sm((clip-1.95)/.75);
+function txt(t,y,f,c,a=1){if(a<=0)return;e.globalAlpha=a;e.font=f+' P';e.fillStyle=c;e.shadowColor='rgba(0,20,28,.75)';e.shadowBlur=16;e.fillText(t,540,y);e.shadowBlur=0;e.globalAlpha=1}
+function draw(){e.setTransform(1,0,0,1,0,0);e.globalAlpha=1;const W=chg(),F=fish[ours];scene(W);e.drawImage(glc,0,0);
+ if(state==='done'||state==='play'&&clip<2.7){const a=state==='done'?sm((clip-ansT)/.3):sm(clip/.25)*(1-sm((clip-2.2)/.5));e.save();e.globalCompositeOperation='lighter';e.fillStyle=rg(e,F.x,F.y+6,10,165,[[0,`rgba(255,255,255,${.20*a})`],[1,'rgba(180,255,245,0)']]);e.fillRect(F.x-165,F.y-165,330,340);e.restore();e.strokeStyle=`rgba(255,255,255,${.9*a})`;e.lineWidth=5;e.setLineDash([20,13]);e.lineDashOffset=-clip*46;e.beginPath();e.arc(F.x,F.y+10,112+4*sin(clip*6),0,7);e.stroke();e.setLineDash([])}
+ for(const d of DR){const x=d.x,y=d.y-d.z*.42,q=1+d.z/300;e.fillStyle='rgba(225,250,250,.80)';e.beginPath();e.ellipse(x,y,d.r*q*.8,d.r*q,0,0,7);e.fill();e.fillStyle='rgba(255,255,255,.95)';e.beginPath();e.arc(x-d.r*.25,y-d.r*.3,d.r*.35*q,0,7);e.fill()}
+ const nu0=clip-TQ;if(nu0>0)for(const f of fish){const s=f.slot,u=nu0-(s%C+(s/C|0))*.045,p=back(u/.3);if(u<=0)continue;e.save();e.translate(f.x,f.y+2);e.scale(p,p);const dn=state==='done',me=s===F.slot,hit=me||s===pick;if(dn&&!hit)e.globalAlpha=.4;e.shadowColor='rgba(0,20,28,.6)';e.shadowBlur=12;e.fillStyle=dn&&hit?(me?'#0b8a4b':'#c62839'):'#ffffff';e.beginPath();e.arc(0,0,dn&&me?44:35,0,7);e.fill();e.shadowBlur=0;e.fillStyle=dn&&hit?'#fff':'#06434f';e.font='800 38px P';e.textAlign='center';e.textBaseline='middle';e.fillText(String(s+1),0,3);e.restore()}
+ e.drawImage(FG,0,0);e.textAlign='center';e.textBaseline='middle';
+ if(state==='idle')return;
+ e.letterSpacing='7px';txt('ROUND '+round,132,'600 29px','#c9f5ea');e.letterSpacing='0px';
+ const dn=state==='done',q=sm((clip-TQ+.1)/.35),won=dn&&pick===F.slot;
+ if(dn){txt(won?'Yes! You kept it':'It was number '+(F.slot+1),222,'800 80px',won?'#9ff0b0':'#ffb3a0');txt(won?'Round '+(round+1)+' is faster':'So close. Try again',306,'700 44px','#ffe27a')}
+ else{txt('Follow our fish',222,'800 86px','#ffffff',1-q);txt('Which number is it?',222,'800 80px','#ffffff',q);txt('Tap it',306,'700 44px','#ffe27a',q)}
+ const li=clip<LV[0].t-.3?-1:clip<LV[1].t-.3?0:clip<LV[2].t-.3?1:2;
+ if(q<1&&!dn){if(li<0)txt(clip<1.95?'The white one is ours':'Now it turns yellow...',306,'700 44px','#ffe27a',1);else{const u=clip-LV[li].t+.3,s=1+.35*(1-sm(u/.35));e.save();e.translate(540,306);e.scale(s,s);e.translate(-540,-306);txt('Level '+(li+1),306,'800 50px',['#9ff0b0','#ffd45c','#ff9d7a'][li],(1-q));e.restore();for(let i=0;i<3;i++){e.globalAlpha=1-q;e.fillStyle=i<=li?['#9ff0b0','#ffd45c','#ff9d7a'][li]:'rgba(255,255,255,.28)';e.beginPath();e.roundRect(540-111+i*76,346,70,9,5);e.fill();e.globalAlpha=1}}}
+ txt('@akshat.experiments',1494,'700 34px','#d8fff5',byeT<1e8?0:.92);bye()}
+function bye(){const t=clip-byeT;if(t<0)return;const u=sm(t/.7),b=sin(clip*2.4)*7,Y=1262+(1-u)*460+b;e.save();e.beginPath();e.rect(0,0,1080,1556);e.clip();const s=.60;e.translate(196,Y+330);e.rotate(sin(clip*1.9)*.025);e.drawImage(DP,-250*s-60,-560*s,820*s,900*s);e.restore();
+ e.save();e.globalAlpha=u;const wy=1560;e.fillStyle=lg(e,0,wy-70,0,wy+40,[[0,'rgba(9,78,86,0)'],[.6,'rgba(9,78,86,.85)'],[1,'rgba(8,66,74,0)']]);e.fillRect(0,wy-70,620,110);for(let i=0;i<4;i++){const q=(clip*.55+i/4)%1;e.strokeStyle=`rgba(225,255,250,${.5*(1-q)})`;e.lineWidth=5*(1-q)+1;e.beginPath();e.ellipse(226,wy-10,150+q*190,20+q*30,0,0,TAU);e.stroke()}e.restore();
+ if(t>.75){const q=back((t-.75)/.4);e.save();e.translate(520,1440);e.scale(q,q);e.fillStyle='#ffffff';e.shadowColor='rgba(0,20,28,.45)';e.shadowBlur=22;e.beginPath();e.roundRect(0,-92,474,172,40);e.moveTo(24,20);e.lineTo(-40,14);e.lineTo(30,-24);e.closePath();e.fill();e.shadowBlur=0;e.textAlign='center';e.textBaseline='middle';e.fillStyle='#0a4a56';e.font='800 44px P';e.fillText('Lost our fish?',237,-46);e.font='700 35px P';e.fillStyle='#d8366b';e.fillText('Don\u2019t forget to follow!',237,16);e.restore()}}

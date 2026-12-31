@@ -1,0 +1,22 @@
+// Follow our fish: rounds, taps, sound
+const $=i=>document.getElementById(i),REC=new URLSearchParams(location.search).has('rec'),HOME='https://akshat575755.github.io/invisible-man/';
+let ac,on=true,ei=0,best=0;try{best=+localStorage.getItem('fish-best')||0}catch(x){}
+function tone(f,t=0,v=.1,l=1){if(!ac||!on)return;const n=ac.currentTime+t,a=ac.createGain();a.connect(ac.destination);a.gain.setValueAtTime(0,n);a.gain.linearRampToValueAtTime(v,n+.01);a.gain.exponentialRampToValueAtTime(.0001,n+l);for(const[m,g]of[[1,1],[2.01,.25]]){const o=ac.createOscillator(),q=ac.createGain();o.frequency.value=f*m;q.gain.value=g;o.connect(q).connect(a);o.start(n);o.stop(n+l)}}
+let nb;function water(t=0,v=.2,l=.4){if(!ac||!on)return;if(!nb){nb=ac.createBuffer(1,ac.sampleRate,ac.sampleRate);const d=nb.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}const n=ac.currentTime+t,s=ac.createBufferSource(),f=ac.createBiquadFilter(),a=ac.createGain();s.buffer=nb;f.type='lowpass';f.frequency.setValueAtTime(2600,n);f.frequency.exponentialRampToValueAtTime(500,n+l);a.gain.setValueAtTime(0,n);a.gain.linearRampToValueAtTime(v,n+.015);a.gain.exponentialRampToValueAtTime(.0001,n+l);s.connect(f).connect(a).connect(ac.destination);s.start(n,Math.random()*.4,l)}
+const SC=[0,2,4,7,9,12,14,16],nt=i=>293.66*2**(SC[i%8]/12);
+function cue(q){const[,k,d]=q;if(k==='move')tone(nt(ei*3),0,.07,.8);if(k==='jump'){tone(nt(ei*3+2),0,.08,.8);water(.1*d,.16);water(.9*d/speed(),.24)}if(k==='big')water(0,.4,.9);if(k==='level')[0,2,3].forEach((s,i)=>tone(nt(s+d),i*.08,.07));if(k==='ask')[0,3,5].forEach((s,i)=>tone(nt(s),i*.1,.09,1.4));if(k==='show')tone(nt(5),0,.08,1.4)}
+const speed=()=>Math.min(1.9,1+(round-1)*.13);
+function begin(n){round=n;pick=null;byeT=1e9;ei=0;deal();state='play';$('start').hidden=$('end').hidden=true}
+function choose(s){if(state!=='play'||clip<TQ+.6)return;pick=s;ansT=clip;const won=s===fish[ours].slot;state='done';splash(fish[ours].x,fish[ours].y,1.4);(won?[0,2,3,5]:[2,0]).forEach((q,i)=>tone(nt(q),i*.11,.1,1.5));if(!won)byeT=clip+.5;else if(round>best){best=round;try{localStorage.setItem('fish-best',best)}catch(x){}}
+ $('next').textContent=won?'Next round':'Try again';$('next').onclick=()=>begin(won?round+1:round);setTimeout(()=>{if(state==='done')$('end').hidden=false},won?900:1700)}
+cv.addEventListener('pointerdown',v=>{const b=cv.getBoundingClientRect(),k=Math.min(b.width/1080,b.height/1920),x=(v.clientX-b.left-(b.width-1080*k)/2)/k,y=(v.clientY-b.top-(b.height-1920*k)/2)/k;let h=null,d=115;for(const f of fish){const q=hypot(f.x-x,f.y-y);if(q<d){d=q;h=f}}if(h)choose(h.slot)});
+let typed='',tt;addEventListener('keydown',v=>{if(state==='play'&&clip>TQ&&/^\d$/.test(v.key)){typed+=v.key;clearTimeout(tt);tt=setTimeout(()=>{const n=+typed;typed='';if(n>0&&n<=N)choose(n-1)},500)}});
+$('play').onclick=()=>{try{ac=ac||new(window.AudioContext||webkitAudioContext)();ac.resume()}catch(x){}begin(1)};
+$('snd').onclick=()=>{on=!on;$('snd').textContent=on?'Sound on':'Sound off';$('snd').setAttribute('aria-pressed',on)};
+$('send').onclick=async()=>{const d={title:'Follow our fish',text:best?`I kept my eyes on the fish till round ${best}. Can you?`:'Can you keep your eyes on our fish?',url:HOME+'follow-our-fish/'};try{if(navigator.share)await navigator.share(d);else{await navigator.clipboard.writeText(d.text+' '+d.url);$('send').textContent='Link copied'}}catch(x){}};
+function step(dt){if(state==='idle'){clip+=dt;fish.forEach(f=>{f.ph2+=dt*3.4;f.y=P(f.slot)[1]+cos(clip*1.05+f.ph)*6});return}
+ tick(dt);while(state==='play'&&EV[ei]&&clip>=EV[ei][0])cue(EV[ei++])}
+(async()=>{if(!gl)return;for(const w of[600,700,800]){const f=new FontFace('P',`url(poppins-latin-${w}-normal.woff2)`,{weight:w});await f.load();document.fonts.add(f)}
+ const im=n=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>no(Error(n));i.src=n});DP=await im('dolp.png');FG=await im('pads.png');for(const n of['koi','koi_n','fin','fin_n','dol','dol_n','dfin','dfin_n'])TEX[n]=texOf(await im(n+'.png'));TEX.bg=texOf(await im('bg.jpg'));TEX.ca=texOf(CA,1);TEX.cl=texOf(CLD,1);
+ $('play').disabled=false;$('play').textContent='Play';window.READY=1;if(REC)return;
+ let last=0,acc=0;requestAnimationFrame(function f(t){acc+=Math.min(.1,(t-last)/1000)*(state==='play'&&clip>2.8&&clip<TQ?speed():1);last=t;while(acc>=1/60){step(1/60);acc-=1/60}draw();requestAnimationFrame(f)})})();

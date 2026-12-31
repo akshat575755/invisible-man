@@ -1,0 +1,16 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Follow our fish</title>
+<meta name="description" content="One white fish turns yellow like the rest. They swim, jump and a dolphin gets in the way. Can you still find it?">
+<meta name="theme-color" content="#06343f">
+<style>@font-face{font-family:P;font-weight:600;src:url(poppins-latin-600-normal.woff2)}@font-face{font-family:P;font-weight:800;src:url(poppins-latin-800-normal.woff2)}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:linear-gradient(#06343f,#052a36);overflow:hidden;color:#fff;font-family:P,system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+canvas{position:fixed;inset:0;width:100%;height:100%;object-fit:contain;display:block;touch-action:none}[hidden]{display:none!important}
+button,a.b{min-height:52px;padding:0 22px;border-radius:26px;border:1px solid #ffffff80;background:#053940;color:#fff;font:600 17px P,system-ui,sans-serif;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+button.m{background:#ffd45c;color:#2c2100;border:0}button:disabled{opacity:.7}button:focus-visible,a:focus-visible{outline:3px solid #fff;outline-offset:3px}
+#start{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center;padding:24px;background:#04343ba6}
+h1{font-weight:800;font-size:clamp(42px,12.5vw,80px);line-height:1.02;margin:0;text-wrap:balance}#start p{font-size:18px;line-height:1.5;margin:0 0 10px;max-width:330px}#play{min-width:170px;font-size:20px}
+#snd{position:fixed;top:calc(12px + env(safe-area-inset-top));right:12px;min-height:44px;padding:0 16px;font-size:14px}
+#end{position:fixed;left:0;right:0;bottom:calc(16px + env(safe-area-inset-bottom));display:flex;flex-wrap:wrap;gap:10px;justify-content:center;padding:0 12px}#end button,#end a.b{padding:0 18px;font-size:16px}</style></head><body>
+<canvas id="c" width="1080" height="1920" aria-label="A pond seen from above, full of golden fish"></canvas><button id="snd" aria-pressed="true">Sound on</button>
+<div id="start"><h1>Follow our fish</h1><p>Ours starts white, then turns yellow like the rest. They swim, they jump, and a dolphin gets in the way.</p><button class="m" id="play" disabled>Loading</button><p id="nogl" hidden>This browser can't draw the pond. Please open the link in Chrome or Safari.</p><a class="b" href="../play/">More experiments</a></div>
+<div id="end" hidden><button class="m" id="next">Next round</button><button id="send">Challenge a friend</button><a class="b" href="../play/">More experiments</a></div>
+<script src="sim.js"></script><script src="gl.js"></script><script src="draw.js"></script><script src="game.js"></script></body></html>
