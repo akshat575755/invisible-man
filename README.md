@@ -1,6 +1,7 @@
 # invisible-man
 ## More experiments
 
+- [Which fish is yours?](yellow-fish/): one fish starts white and turns yellow like the rest. Rows and columns shift, then you pick its number.
 - [Two handles](two-handles/): tap to clap the two handles, every marble you catch becomes two. At 2,026 the ring breaks and the marbles write 2027.
 - [Break 2026](hand-pump/): pump the handle, every marble it hits becomes two. At 2,026 the ring breaks and the marbles write 2027.
 - [Hold, then let go](sand-swords/): a golden hand and hundreds of swords. Hold for a shield, let go for lava, an ocean and lightning.

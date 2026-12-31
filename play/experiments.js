@@ -1,5 +1,6 @@
 // The feed. To add an experiment: put its preview (4:5 .mp4 and .jpg, same name) in this folder and add one line at the top.
 const EXPERIMENTS = [
+  { no: 11, clip: 'fish', name: 'Which fish is yours?', line: 'It starts white, turns yellow, then everything moves. Find it.', go: '../yellow-fish/', bg: '#0b5a63', ink: '#ffd98a' },
   { no: 10, clip: 'clap', name: 'Two handles', line: 'Tap to clap. Every marble you catch becomes two, until 2026 breaks.', go: '../two-handles/', bg: '#1d3f86', ink: '#ffd98a' },
   { no: 8, clip: 'pump', name: 'Break 2026', line: 'Pump the handle. Every marble it hits becomes two, until 2026 breaks.', go: '../hand-pump/', bg: '#1d3f86', ink: '#ffd98a' },
   { no: 9, clip: 'swords', name: 'Hold, then let go', line: 'Hundreds of swords become lava, an ocean and lightning.', go: '../sand-swords/', bg: '#7a2a0e', ink: '#ffd98a' },
